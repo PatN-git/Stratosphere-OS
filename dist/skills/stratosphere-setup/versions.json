@@ -226,9 +226,9 @@
       "version": "1.1.0"
     },
     "skills/2b-interface-design/SKILL.md": {
-      "sha256": "bb7136fb5176c1779a7fed95640f30b16f2deb23f239d44fff21798acd9dc07e",
-      "timestamp": "2026-11-09",
-      "version": "1.8.0"
+      "sha256": "19bfb7036ee2fc7e3d9c068fcbe582acc602feeb2a215f3238e632f6ba200cb3",
+      "timestamp": "2026-12-08",
+      "version": "1.8.1"
     },
     "skills/2b-interface-design/references/code-smell-baseline.md": {
       "sha256": "2e77ac82f0237cdbd2bda3514f22a7c7ea58f1016ad1cc340642ebf5bf5baa3e",
@@ -541,14 +541,14 @@
       "version": "1.7.0"
     },
     "skills/plan-html/SKILL.md": {
-      "sha256": "44297912eeddcdd1f77af31de63c53df4ac0670a9e91beada94901bc4e2e9e24",
-      "timestamp": "2026-11-18",
-      "version": "1.2.4"
+      "sha256": "a80e2441e9e8bd9b990ad31c896479ab699b930dba6fbc3c17f5889187ac5e6d",
+      "timestamp": "2026-12-08",
+      "version": "1.2.5"
     },
     "skills/plan-html/assets/templates/index.md": {
-      "sha256": "9387a722050b8f39a0834bf6c71698e73b21e53adfe1a39870e986f7db935226",
-      "timestamp": "2026-11-17",
-      "version": "1.3.5"
+      "sha256": "9f4d75d537fd1ca0fe5951605efc6fe6e8d6aa821b6e35aff1a5c8951fcb7541",
+      "timestamp": "2026-12-08",
+      "version": "1.3.6"
     },
     "skills/plan-html/references/html-patterns.md": {
       "sha256": "b269ca899f6013da71c6176b396d0ad1c1e1377ad3a3129c7244c4d02453253f",
