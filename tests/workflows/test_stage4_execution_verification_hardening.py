@@ -86,7 +86,7 @@ def test_2c_reconcile_specs_streamlining():
 def test_stage4_frontmatter_version_bumps():
     for rel_path, expected_v in [
         ("workflows/3d-implement-issue.md", "2.10.1"),
-        ("workflows/4a-verify-and-ship.md", "1.15.0"),
+        ("workflows/4a-verify-and-ship.md", "1.16.0"),
         ("workflows/0d-nightly-consolidation.md", "1.9.0"),
         ("workflows/2c-reconcile-specs.md", "1.5.0"),
     ]:

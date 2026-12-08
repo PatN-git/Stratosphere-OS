@@ -228,7 +228,7 @@ def test_stage3_frontmatter_version_bumps():
         ("workflows/3c-sprint-planning.md", "2.10.0"),
         ("workflows/3d-implement-issue.md", "2.10.1"),
         ("skills/micro-tdd/SKILL.md", "1.7.0"),
-        ("workflows/3z-afk-loop.md", "1.12.0"),
+        ("workflows/3z-afk-loop.md", "1.13.0"),
     ]:
         content = read_src(rel_path)
         v, _ = _versioning.read_version(content, rel_path)
