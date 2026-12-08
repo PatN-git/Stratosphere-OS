@@ -6,7 +6,7 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: AFK
-version: "1.13.0"
+version: "1.11.3"
 timestamp: 2026-12-08
 ---
 

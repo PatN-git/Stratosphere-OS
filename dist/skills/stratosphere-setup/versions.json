@@ -283,7 +283,7 @@
     "skills/3b-create-issue/SKILL.md": {
       "sha256": "f69dff902a6e8ba98caafdff506f04704c32dae7df872c2a77f2a34a55b95dc6",
       "timestamp": "2026-12-08",
-      "version": "2.12.0"
+      "version": "2.11.1"
     },
     "skills/3b-create-issue/references/audit-to-slices.md": {
       "sha256": "b0f00d75d8330b4add8a012bf640e4b49c738a6cd214de02b5e674feb467c730",
@@ -353,7 +353,7 @@
     "skills/3z-afk-loop/SKILL.md": {
       "sha256": "86f612336cbc4a36c5f4474a62761b130c4108cf963436a74c3bf27da8a0ee37",
       "timestamp": "2026-12-08",
-      "version": "1.13.0"
+      "version": "1.11.3"
     },
     "skills/3z-afk-loop/references/audit-inputs.md": {
       "sha256": "a3a617d5239cb95945055f10f676cc8051b08d3cb3aed654fc6eef647c3e83e9",
@@ -378,12 +378,12 @@
     "skills/3z-afk-loop/references/pr-body-and-ship.md": {
       "sha256": "5878fdaa2e1b15652def7eebb88ac2b728a6b4280045fbf7db219d531b448ab8",
       "timestamp": "2026-12-08",
-      "version": "1.5.0"
+      "version": "1.3.1"
     },
     "skills/4a-verify-and-ship/SKILL.md": {
       "sha256": "71e5374a0b448c6810d4ec045f98291e68965d4d133eeb2cd76427638811c37f",
       "timestamp": "2026-12-08",
-      "version": "1.16.0"
+      "version": "1.14.1"
     },
     "skills/4a-verify-and-ship/references/audit-inputs.md": {
       "sha256": "a3a617d5239cb95945055f10f676cc8051b08d3cb3aed654fc6eef647c3e83e9",
@@ -438,7 +438,7 @@
     "skills/4a-verify-and-ship/references/pr-body-and-ship.md": {
       "sha256": "5878fdaa2e1b15652def7eebb88ac2b728a6b4280045fbf7db219d531b448ab8",
       "timestamp": "2026-12-08",
-      "version": "1.5.0"
+      "version": "1.3.1"
     },
     "skills/4a-verify-and-ship/references/terminal-sync-invariant.md": {
       "sha256": "c72fbb857ae4fe476f7155b113647ef0b5a5f2eb508df085dc72d93fabeb9170",

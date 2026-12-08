@@ -74,6 +74,20 @@ def validate_cmd(clean_before):
     gate = ROOT / "src" / "scripts" / "test_gate.py"
     return [sys.executable, str(gate), "record", "--", *base] if clean_before and gate.is_file() else base
 
+def fetch_tags():
+    """Best-effort remote tag sync so local release checks see the latest remote tag without failing offline."""
+    try:
+        res = run_cmd(["git", "fetch", "--tags", "--quiet"])
+        return res.returncode == 0
+    except Exception:
+        return False
+
+
+def write_lf(path: Path, text: str):
+    """Write UTF-8 text preserving LF line endings on Windows."""
+    path.write_text(text.replace("\r\n", "\n"), encoding="utf-8", newline="\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description="StratosphereOS release version derivation tool.")
     parser.add_argument("-y", "--yes", action="store_true", help="Skip confirmation prompt (CI mode).")
@@ -82,6 +96,7 @@ def main():
 
     # 1. Find last tag
     print("Finding the last release tag...")
+    fetch_tags()
     tag_res = run_cmd(["git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"])
     last_tag = tag_res.stdout.strip() if tag_res.returncode == 0 else None
 
@@ -242,7 +257,7 @@ def main():
                     r'\g<1>\g<2>' + derived_version + r'\g<4>',
                     build_content
                 )
-                build_py_path.write_text(new_build_content, encoding="utf-8")
+                write_lf(build_py_path, new_build_content)
                 print("Updated build/build.py VERSION.")
                 did_update = True
             else:
@@ -258,7 +273,7 @@ def main():
                 readme_content,
                 count=1
             )
-            readme_path.write_text(new_readme_content, encoding="utf-8")
+            write_lf(readme_path, new_readme_content)
             print("Updated README.md badge version.")
 
         # If it is a first release (no last_tag) or we updated the version, compile it

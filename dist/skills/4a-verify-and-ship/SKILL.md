@@ -6,7 +6,7 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: HITL
-version: "1.16.0"
+version: "1.14.1"
 timestamp: 2026-12-08
 ---
 

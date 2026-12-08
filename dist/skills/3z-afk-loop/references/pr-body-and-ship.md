@@ -1,6 +1,6 @@
 ---
 description: PR body format, `pr_body.py` build flags and verdicts, suite record, risk label and closing-link read-back for 4a Phase 5 step 5.
-version: "1.5.0"
+version: "1.3.1"
 timestamp: 2026-12-08
 ---
 

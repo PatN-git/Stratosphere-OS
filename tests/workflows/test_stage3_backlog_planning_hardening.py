@@ -105,7 +105,7 @@ def test_3b_advisory_auditor_splits_and_step5_default():
 
 def test_stage3_frontmatter_version_bumps():
     for rel_path, expected_v in [
-        ("workflows/3b-create-issue.md", "2.12.0"),
+        ("workflows/3b-create-issue.md", "2.11.1"),
         ("workflows/3c-sprint-planning.md", "2.10.0"),
     ]:
         content = read_src(rel_path)
