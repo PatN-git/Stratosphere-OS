@@ -1441,3 +1441,38 @@ def test_prior_pending_row_can_still_be_filtered_as_epic(repo):
     body = build(repo, "BT-12", prior=prior, parent="BT-10", summary="second")
     assert [s[0] for s in slices(body)] == ["BT-11", "BT-12"]
     assert "Closes #10." not in body
+
+
+def test_local_ship_audit_payload_persists_through_issues_and_reconcile_without_github(repo, tmp_path, monkeypatch, capsys):
+    sys.path.insert(0, str(SCRIPT.parent))
+    import issues
+    import reconcile
+
+    monkeypatch.setattr(reconcile, "gh_available", lambda: pytest.fail("local mode must not call gh"))
+    monkeypatch.setattr(reconcile, "fetch_nodes", lambda *a, **k: pytest.fail("local mode must not call GitHub"))
+    _tracker(repo, "local")
+    arch = repo / ".memory" / "ARCHITECTURE.md"
+    monkeypatch.chdir(repo)
+
+    assert issues.main(["init"], out=lambda _: None) == 0
+    created = []
+    assert issues.main(["create", "--title", "Local ship slice", "--label", "type:improvement,mode:AFK,tier:slice,size:medium"], out=created.append) == 0
+    s1 = created[0]
+    sha = commit(repo, f"improvement({s1}): implement")
+    audit_file = repo / ".tmp" / f"4a-audit-{s1}.json"
+    payload = {"spec_r1": 1, "spec_final": 0, "watch_r1": 1, "watch": 0, "std_hard_r1": 0, "std_hard": 0,
+               "std_judg_r1": 1, "std_judg": 0, "phase1": "trigger:afk", "std_tier": "small", "input": "lean"}
+    audit_file.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert issues.main(["comment", s1, "--body", f"Shipped on feat/BT-10-x @ {sha}", "--audit-file", str(audit_file)], out=lambda _: None) == 0
+    assert issues.main(["close", s1], out=lambda _: None) == 0
+
+    got_lines = []
+    assert issues.main(["get", s1], out=got_lines.append) == 0
+    got = json.loads("\n".join(got_lines))
+    assert got["audit"] == payload
+    assert issues._tip_sha(got["comments"][0]) == sha
+    assert issues.main(["check"], out=lambda _: None) == 0
+    assert reconcile.main(["--ids", s1, "--pr-id", s1, "--expect", f"{s1}:status=done", "--arch", str(arch)]) == 0
+    assert f"[MIRROR-OK {s1}]" in capsys.readouterr().out
+

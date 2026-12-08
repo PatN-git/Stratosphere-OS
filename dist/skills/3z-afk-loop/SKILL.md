@@ -6,7 +6,7 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: AFK
-version: "1.12.0"
+version: "1.13.0"
 timestamp: 2026-12-08
 ---
 
@@ -75,7 +75,7 @@ Evaluate subagent response:
 - Floor guard failed (`[FLOOR]`, Step 2A) → not passing: same retry and `status:blocked` path as `[UNCOVERED]` below, the guard's findings as the gap report (comment the `[FLOOR]` rows when blocking). The retry fixes the code; a new `## Floor exceptions` row never counts.
 - `tests_added` non-empty and `red_confirmed` empty (Step 2A) → `[NO-RED]`: not passing, same retry and `status:blocked` path as `[UNCOVERED]` below; gap report: record the observed RED per micro-tdd (a characterization test names the wrong value it fails on).
 - Findings (every Step 2B return): keep per slice `spec_r1` = `counts.spec`, `watch_r1` = `counts.watch`, `std_hard_r1` = `counts.std_hard`, `std_judg_r1` = `counts.std_judg` from the first Step 2B audit (set once on round 1 and never overwritten on round 2+; absent when Step 2A skipped 2B on that attempt), `spec_final` = `counts.spec` of the latest, and the latest `std_hard`/`std_judg`, `watch`, `phase1`, `std_tier`, `input`, `coverage_map`, `gaps` and the audited head (Step 2B's delta input). Verdict `[SKIP]`: record only `phase1: bypass` (`counts` are template defaults, not findings). Standards findings never trigger a retry here; they are recorded only.
-- Verdict `[PASS]` or `[SKIP]` (cosmetic bypass) → mark slice `VERIFIED` (or `VERIFIED-LOCAL` if local-only) and record details, including the `## Deviations` lines read now from the implementer's `plan_path` (4a's ship step deletes the plan; empty `plan_path` or `none` → none); log to `.tmp/3z-loop.work.md`; next slice.
+- Verdict `[PASS]` or `[SKIP]` (cosmetic bypass) → mark slice `VERIFIED` (or `VERIFIED-LOCAL` if local-only) and record details, including the `## Deviations` lines read now from the implementer's `plan_path` (4a's ship step deletes the plan; empty `plan_path` or `none` → none); under `tracker: local` in `local-only` mode (`VERIFIED-LOCAL`, which never enters Step 3A), write `.tmp/4a-audit-BT-<padded>.json` with the slice's audit telemetry (`{spec_r1, spec_final, watch_r1, std_hard_r1, std_judg_r1, std_hard, std_judg, watch: <count>, phase1, std_tier, input}`, or `{"phase1": "bypass"}` on `[SKIP]`) and persist it onto the local issue via `python .agents/scripts/issues.py comment <id> --body <shipped-comment> --audit-file .tmp/4a-audit-BT-<padded>.json` (where `<shipped-comment>` is `"Shipped on <branch> @ $(git rev-parse HEAD)"`) before `.tmp/` cleanup (delete `.tmp/4a-audit-BT-<padded>.json` afterward); log to `.tmp/3z-loop.work.md`; next slice.
 - Verdict `[UNCOVERED]` with confidence ≥ 80 → `attempt += 1`: if `≤ 3` → Step 2A with coverage map; if `> 3` → `set_status` the slice `blocked`, `comment` the `[UNCOVERED]` rows, log to `.tmp/3z-loop.work.md`, continue.
 _Loop done when (exhaustive):_ every queued slice reached a terminal state (`VERIFIED`, `VERIFIED-LOCAL`, `SKIP-DEP`, or `status:blocked`).
 
@@ -84,7 +84,7 @@ _Loop done when (exhaustive):_ every queued slice reached a terminal state (`VER
 ### Step 3A: Ship Pass (Orchestrator; auto-PR mode only)
 For each ship unit whose queued slices are all `VERIFIED`:
 1. **Branch checkout:** Run `git checkout <branch>` (the `branch` from the unit's slices' Step 2A JSON).
-2. **Execute Ship (once per slice):** For **each** `VERIFIED` slice in the unit, run `/4a-verify-and-ship` gate **`ship-only`** passing that slice's `BT-<padded>`: branch-safety + design-drift gate, push, open/update unit PR, ship-status the slice (child `done` + closed; standalone `in review`), comment PR link on its issue.
+2. **Execute Ship (once per slice):** For **each** `VERIFIED` slice in the unit, run `/4a-verify-and-ship` gate **`ship-only`** passing that slice's `BT-<padded>`: branch-safety + design-drift gate, push, open/update unit PR, ship-status the slice (child `done` + closed; standalone `in review`), comment PR link on its issue (or, under `tracker: local` with no PR, `4a` Phase 5 step 6 passes `--audit-file .tmp/4a-audit-BT-<padded>.json` on its local `comment` call).
    - The `ship-only` gate is single-slice — its Epic Check flips each epic `status:in review` when that epic's last slice is shipped and the PR ready when every epic in it is complete, so every VERIFIED slice must get its own Phase-5 pass.
    - Pass each dispatch the slice's audit result; `ship-only` never audited, so it cannot derive it: `verdict` → `--verdict` (`[PASS]`→PASS, `[SKIP]`→SKIP), the number of Step 2B audits the slice got (not the attempt count: an attempt that skipped 2B adds none, nor does a `[SKIP]` return) → `--audit-rounds`, `needs_manual_qa` → `--manual-qa` (a `post_merge` item in the PR body), and the audit file `.tmp/4a-audit-BT-<padded>.json` (`--audit-file`) = only `{spec_r1, spec_final, watch_r1, std_hard_r1, std_judg_r1, std_hard, std_judg, watch: <count>, phase1, std_tier, input}` (counts; never the `standards`/`watch` lists).
    - Any `ship-only` halt (`[UNCOMMITTED]`, `[FLOOR]`, `[DRAFT-RULE]`, `[GH-UNAVAILABLE]`, `[CI-RED]`, terminal-gate failure, Feature Acceptance Audit gaps, branch-safety, design drift) → flag `[BLOCKED-ship] <the halt message>`, continue the frontier; slice stays local, except `[CI-RED]`: slice pushed, unit PR held draft.

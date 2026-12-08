@@ -256,3 +256,18 @@ def test_pr_body_reference_and_workflows_document_r1_counts_and_valid_enums():
         text = (WF / wf).read_text(encoding="utf-8")
         for field in ("watch_r1", "std_hard_r1", "std_judg_r1"):
             assert field in text, f"{wf} must document `{field}`"
+
+
+# md-crosscheck: 4a, 3z, and pr-body-and-ship wire --audit-file onto local no-PR issues.py comment calls
+def test_local_no_pr_workflows_wire_audit_file_onto_issues_comment():
+    text_4a = _4a()
+    step6 = text_4a[text_4a.index("6. **PR-link comment"):text_4a.index("7. **Ship-status:**")]
+    assert "issues.py comment" in step6 and "--audit-file .tmp/4a-audit-BT-<padded>.json" in step6
+
+    text_3z = (WF / "3z-afk-loop.md").read_text(encoding="utf-8")
+    assert "VERIFIED-LOCAL" in text_3z
+    assert "issues.py comment" in text_3z and "--audit-file .tmp/4a-audit-BT-<padded>.json" in text_3z
+
+    ref = (SRC / "references" / "pr-body-and-ship.md").read_text(encoding="utf-8")
+    assert "issues.py comment" in ref and "--audit-file" in ref and "issues.py get" in ref
+
