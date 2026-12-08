@@ -6,8 +6,8 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: HITL
-version: "2.11.0"
-timestamp: 2026-11-18
+version: "2.12.0"
+timestamp: 2026-12-08
 ---
 
 # Create issue
@@ -37,8 +37,8 @@ Run the `load-memory` skill to restore session context (read-only).
    - **Blocked by:** prerequisite slices (a real `BT-<n>` for an existing sibling).
    - **§10:** an open blocking Question (not a `migration:` item; incl. an `untested | running | failed` RAT; no PRD: the brief's Open Questions and Riskiest Assumption stand in, non-blocking ones → slice Notes) → a Spike in this list, before any drafting. Each `migration:`-tagged item → a Build slice listed first (Slices 1..k), a blocker of every slice that touches the contract it changes. One that removes or renames an existing contract follows expand/contract: the additive slice leads, the destructive step is its own later slice, Blocked by every slice that moves callers; every migration slice's AC includes a tested down path.
    - **Inheritance:** inherit scope-class + ODI score from PRD §6. No slices for `[DEFERRED]` stories.
-   - **Minimum-slice floor (value, not LOC):** do not emit a slice with no independent verification/demo value beyond its sibling — fold it into the sibling or keep the feature whole (a one-line change is rarely its own slice). Judge by vertical value, never line count. **Do not over-fold across surfaces** (e.g. merging a backend slice with its UI slice to save cost) — that yields a multi-file/UI slice that triggers the full independent audit anyway and erodes isolation; fold only a child that has no standalone verification value.
-   - **Maximum-slice ceiling:** split a draft whose title joins two outcomes with "and", or that has >3 AC, 2+ independent subsystems, or ~5+ hand-written non-test, non-generated files.
+   - **Minimum-slice floor & consolidation bias (value, not LOC):** do not emit a slice with no independent verification/demo value beyond its sibling — fold it into the sibling or keep the feature whole (a one-line change is rarely its own slice). Judge by vertical value, never line count. For no-PRD and multi-item inputs, actively **consolidate** small related edits sharing a single runtime or verification harness into one `size:small`/`medium` (or single cohesive `size:large`) slice rather than 1-item-per-slice fragmentation, targeting the fewest vertical slices without sacrificing testability. **Do not over-fold across surfaces** (e.g. merging a backend slice with its UI slice to save cost) — that yields a multi-surface slice that erodes isolation.
+   - **Execution-boundary splitting:** do **not** split mechanically on title conjunctions, AC count, subsystem count, or file count; split **only** when work crosses an execution boundary: (1) **execution mode** (`mode:HITL` vs `mode:AFK`), (2) **deployment/rollback boundary** (e.g. irreversible schema migration vs. app logic) or **distinct architectural surface** (e.g. backend API vs. UI surface), (3) **blocking dependency cadence** (a spike/prerequisite vs. its dependents), or (4) **`>1` independent feature milestone**.
    - **Escalation rule (no-PRD path, Build slices only):** HALT when Build slices depend on each other or split one outcome (Blocked-by edges between them, or one Success State item across them), add a new UI surface, need an ADR or add external cost: say so, name `/2a-write-prd` (then `/2b-interface-design` for a UI surface or design decisions); resume when the user narrows the scope or overrides. Independent bundle slices pass.
 2. **Prioritization Metrics (Spikes: skip; size fixed at `size:medium`):**
    - **Impact from ODI:** Map story ODI score to Impact:
@@ -71,19 +71,19 @@ Run the `load-memory` skill to restore session context (read-only).
    - Guardrail: *"Report findings + one proposed fix each; do not create issues or edit any file."*
    - Score 0–100 per `references/confidence-scale.md` (audit scope: slice-draft coverage + fidelity to specs); report ≥ 80 across two dimensions:
    - **Breadth:** map **every `[BASELINE]` and `[DIFFERENTIATOR]` §6 story, §8 DoD item, and design blueprint element** to its covering slice (a draft, or an existing sibling cited by `BT-<n>`) or `[UNCOVERED]`, walking the **journey-grouped** §6 stories. `[DEFERRED]` stories / §9 Out-of-Scope are covered/excluded (**not** `[UNCOVERED]`).
-   - **Depth:** each draft is a complete Build slice, faithfully captures the named contracts/invariants + edge cases, cites the governing `[[A-xxx]]`/`[[DR-xxx]]`, and carries verifiable AC (incl. time-to-value + stress cases). A draft over the ceiling → split finding with one proposed split; the user may keep it whole at step 5.
+   - **Depth:** each draft is a complete Build slice, faithfully captures the named contracts/invariants + edge cases, cites the governing `[[A-xxx]]`/`[[DR-xxx]]`, and carries verifiable AC (incl. time-to-value + stress cases). An over-broad draft or unsplit execution boundary → advisory split suggestion (never auto-applied; held for step 5).
    - **Loop optimization:** re-spawn *only* on material change (slices added / removed / re-scoped, or bodies materially edited) — not cosmetic edits (renames, ICE tweaks).
    - **Resolution:**
      - `[UNCOVERED]` → add slice / defer to §9 / confirm out-of-scope / "covered by construction".
      - Scope creep (hits §4 Non-Goal / §9 Out-of-Scope) → `[SCOPE-CREEP]` cut.
      - Blocker (open §10 Question — not a `migration:` item — not already a Spike) → Spike.
-     - Apply ≥ 80 draft-fixes to `.tmp`.
+     - Apply ≥ 80 draft-fixes to `.tmp` **only** for `[UNCOVERED]` gaps, spec contradictions, contract/invariant errors, and AC quality — **never auto-apply split suggestions into `.tmp/`** prior to user review (hold optional splits for step 5).
      - **Spec defect** (the PRD/design itself is ambiguous or self-contradictory, not the draft) → do not patch the draft; surface it and route to `/2c-reconcile-specs` or convert the slice to a Spike.
      - **Research-only finding** (a requirement/constraint present in research but absent from PRD + interface) → flag `[RESEARCH-GAP]` for HITL before implementing; never fold it into the draft unilaterally.
      - **Brief-only finding** (a constraint or settled decision present in the brief but absent from PRD + interface; Established Facts used as Current-state evidence are expected, not a gap) → flag `[BRIEF-GAP]` the same way.
    - **No PRD:** restate intent as a requirement list; map slices; the brief (if located) is the top source, so `[BRIEF-GAP]` and the precedence clause do not apply, and every Success State item and settled decision maps to a draft AC or constraint; check each draft body against the spec bar, a missing element is a finding; gaps → `[UNCOVERED?]` (soft) for user confirmation; no §-refs.
-   - **Audit-sourced:** reads (fresh from disk) the proposal `.tmp/refactor-proposal-<stem>.md` and the report on its line 1, per `<skill-dir>/references/audit-to-slices.md` (parent resolves `<skill-dir>` to an absolute path for the subagent); the PRD/research precedence clause does not apply. **Breadth:** every F-xx in the report maps to a slice or a §5 token, else `[UNCOVERED]`. **Depth:** each slice is a complete Build slice per §4 — `Resolves:` line with full report paths, evidence inline, one no-longer-reproduces AC per resolved F-xx; a slice over the ceiling → split finding.
-5. **Single Final Verification Gate:** present a high-density compact summary table before the full draft bodies:
+   - **Audit-sourced:** reads (fresh from disk) the proposal `.tmp/refactor-proposal-<stem>.md` and the report on its line 1, per `<skill-dir>/references/audit-to-slices.md` (parent resolves `<skill-dir>` to an absolute path for the subagent); the PRD/research precedence clause does not apply. **Breadth:** every F-xx in the report maps to a slice or a §5 token, else `[UNCOVERED]`. **Depth:** each slice is a complete Build slice per §4 — `Resolves:` line with full report paths, evidence inline, one no-longer-reproduces AC per resolved F-xx; an over-broad slice or unsplit execution boundary → advisory split suggestion (held for step 5, never auto-split in `.tmp/`).
+5. **Single Final Verification Gate:** present a high-density compact summary table before the full draft bodies (keeping the consolidated slice list as the default; if the Auditor raised any optional split suggestions, list them concisely below the table):
 
    ```markdown
    ### Slices Proposed for Minting
@@ -92,7 +92,7 @@ Run the `load-memory` skill to restore session context (read-only).
    | BT-<padded> | feature | 1.0 (med) | 80% | med (2) | 0.40 | priority:medium |
    ```
 
-   - **Gate (`.agents/rules/output-mode.md` §5):** finish analysis, scripts, and `.tmp/` generation first, then emit the visible `### Slices Proposed for Minting` table + same-turn prompt: `["(Recommended) Approve & Mint Slices", "Adjust Metrics / Slices", "Abort"]`. To adjust metrics or fields: reply with `set <field>=<value>` (e.g. `set impact=2.0` or `set size=small`). Fallback: output `[Approve & Mint via gh issue create]` and halt.
+   - **Gate (`.agents/rules/output-mode.md` §5):** finish analysis, scripts, and `.tmp/` generation first, then emit the visible `### Slices Proposed for Minting` table (plus any optional Auditor split notes) + same-turn prompt: `["(Recommended) Approve & Mint Slices", "Adjust Metrics / Slices", "Abort"]`. To accept an optional split, adjust metrics, or edit fields: choose `"Adjust Metrics / Slices"` or reply with `set <field>=<value>` (e.g. `set impact=2.0` or `set size=small`). Fallback: output `[Approve & Mint via gh issue create]` and halt.
    - **Verification Checks:** confirm requirements & end-state covered (no `[UNCOVERED]`); granularity; dependencies; modes (`mode:HITL`/`mode:AFK`); ICE scores. Audit-sourced: also confirm epic (title, area, milestone per `references/audit-to-slices.md` §8) or its absence (§7). Single approval authorizes minting.
 
 ## Phase 3: Implementation & Memory Sync

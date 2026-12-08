@@ -281,9 +281,9 @@
       "version": "2.1.0"
     },
     "skills/3b-create-issue/SKILL.md": {
-      "sha256": "45473c7abf30756ba3001c1c9b805ce388a1527d9d882bc2013ecc40f0d73078",
-      "timestamp": "2026-11-18",
-      "version": "2.11.0"
+      "sha256": "f69dff902a6e8ba98caafdff506f04704c32dae7df872c2a77f2a34a55b95dc6",
+      "timestamp": "2026-12-08",
+      "version": "2.12.0"
     },
     "skills/3b-create-issue/references/audit-to-slices.md": {
       "sha256": "b0f00d75d8330b4add8a012bf640e4b49c738a6cd214de02b5e674feb467c730",
