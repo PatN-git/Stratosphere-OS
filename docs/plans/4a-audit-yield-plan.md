@@ -57,3 +57,5 @@ Auto-fixing Judgment findings; a framework check runner or detector library; aut
 
 ## Done when
 Slices 1-4 and R are merged, L is done in CleanTechHub, slice 3 is merged or dropped on the E4 go/no-go, Spikes A-C are closed on their Exit Criteria, and the checkpoint's follow-up work is minted via `/3b-create-issue`.
+
+- **Checkpoint status (2026-12-08):** BT-208 is decided and closed (`done`); BT-207 is closed as not planned (CleanTechHub Regime 1 mean `std_hard = 0.079 < 0.20`, `0.143` round-1-only, without ESLint); per-slice `lean` Spec audit + Watch list (`BT-211`) + `small` `std_tier` are retained with no per-repo override; telemetry follow-up slices **BT-297** and **BT-298** (blocked by BT-297) are minted. See [[4a-audit-yield|4a-audit-yield.md]] § BT-208.

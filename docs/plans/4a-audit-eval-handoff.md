@@ -54,3 +54,8 @@ The snapshots and packets lived in a temp folder and are gone; rebuild with `pyt
 - The BT-203 replay AC2 ("lean re-finds every recorded gap") is not strictly met; recorded in the PR notes. The owner chose to keep lean as default and run the test plan first.
 - Do not ship a change to the auditors' prompts or the 80 threshold until an experiment passes its rule.
 - Labels come from fix commits via a labeler subagent (6 of 43 low confidence); treat small differences as noise.
+
+## Checkpoint Update (2026-12-08)
+- **BT-208 closed (`done`)** and **BT-207 closed (`not planned`)** after cross-repo review (`34` audited StratOS slices, `40` CleanTechHub [`38` Regime 1], `16` Trading Tier-B/C build receipts): CleanTechHub Regime 1 mean `std_hard = 0.079 < 0.20` (`0.143` round-1-only) without ESLint; ESLint not adopted.
+- **Kept:** per-slice `lean` Spec audit (no per-repo override), `small` `std_tier`, and Watch list (`BT-211`, acted on across `42.5%` CleanTechHub / `11.8%` StratOS multi-round slices and Trading). **Still parked/dropped:** `arm P`, high-effort split, epic-level replay (`BT-206`), pattern log.
+- **Minted follow-ups:** **BT-297** (R1 watch/standards counts + `std_tier`/`phase1` validation + shared `_tracker_common.py` validator) and **BT-298** (blocked by BT-297; local-tracker audit persistence). See [[4a-audit-yield|4a-audit-yield.md]] § BT-208.
