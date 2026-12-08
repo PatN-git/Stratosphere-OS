@@ -3,8 +3,8 @@ name: plan-html
 description: Use when presenting a complex or spatial plan to a human — roadmap, trade-off matrix, status dashboard, multi-section plan document, decision record, side-by-side comparison. Generates one self-contained interactive HTML file; fires on ≥~100-line or spatial human-facing output. Defaults to markdown for agent-loop content, repo docs, model input, and short/simple output.
 metadata:
   stratos.layer: execution
-version: "1.2.4"
-timestamp: 2026-11-18
+version: "1.2.5"
+timestamp: 2026-12-08
 ---
 
 # Decision Gate (Four-Scenario)
@@ -37,6 +37,12 @@ If any check fails → generate Markdown, prepend: `<!-- plan-html: bypassed (re
 - **Inline Read-Only vs Spoke Interactive**: Read-only components (trade-offs, timeline, status, decision, steps, diagrams) MUST render inline as sections. Genuinely interactive components (e.g., a draggable board, config sliders/forms) MUST render a read-only summary inline and link out to a separate interactive spoke file.
 
 If no template fits → **custom-composition mode**: compose using primitives from `<skill-dir>/references/html-patterns.md` (accordion, tabs, progress bar). Gate still applies.
+
+## Wireframe-Compare 2D Schema & Viewing Modes
+- Use `wireframe-compare` with a recursive 2D `wireframe` node tree (`{ dir?: "row" | "col", weight?, width?, primitive?: "header" | "sidebar" | "rail" | "toolbar" | "tabs" | "drawer" | "card" | "list" | "main" | "footer" | "pane", label?, desc?, items?, children? }`) instead of flat vertical stacks; legacy `wireframe_regions[]` stays supported.
+- Express proportions with fixed `width` (`"56px"`, `"240px"`, `"30%"`) on rails/sidebars/drawers and numeric `weight` (`1`, `2`, `3`) on flexible panes inside `row`/`col` containers.
+- Viewing modes (`view_mode`): `stack` (Full-Width Stacked, default for multi-pane desktop layouts), `focus` (Single Focus with Prev/Next and option pills), and `side-by-side` (compact 3-column grid).
+- Keep lo-fi sketches strictly structural (no brand tokens/typography) and minify inline CSS/JS when instantiating so HTML stays `< 5×` markdown equivalent and templates stay `< 400` lines.
 
 # Output Rules
 - Write to a standalone `.html` file at the path the caller specifies.
