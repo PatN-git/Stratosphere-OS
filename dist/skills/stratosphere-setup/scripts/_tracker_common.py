@@ -369,3 +369,31 @@ def report_other_hits(numbers):
             for m in LOCAL_ID.finditer(line):
                 num = numbers.get(m.group(0))
                 print(f"[OTHER-HIT {p.as_posix()}:{n} {m.group(0)} -> {padded(num) if num else 'a new BT id'} (not edited)]")
+
+
+# --- Audit telemetry schema & validation -----------------------------------------------------------------------------
+
+AUDIT_COUNTS = ("spec_r1", "spec_final", "std_hard", "std_judg", "watch", "watch_r1", "std_hard_r1", "std_judg_r1")
+AUDIT_TIERS = ("small", "default")
+AUDIT_INPUTS = ("lean", "full")
+PHASE1_RE = re.compile(r"bypass|trigger:[a-z0-9:_-]+")
+
+
+def validate_audit_payload(data):
+    """Validate one slice's audit telemetry dict; returns data or raises ValueError."""
+    if not isinstance(data, dict):
+        raise ValueError("audit findings must be a JSON object")
+    for key, value in data.items():
+        if key in AUDIT_COUNTS:
+            ok = isinstance(value, int) and not isinstance(value, bool) and value >= 0
+        elif key == "std_tier":
+            ok = isinstance(value, str) and value in AUDIT_TIERS
+        elif key == "phase1":
+            ok = isinstance(value, str) and bool(PHASE1_RE.fullmatch(value))
+        elif key == "input":
+            ok = isinstance(value, str) and value in AUDIT_INPUTS
+        else:
+            raise ValueError(f"unknown audit field {key!r}")
+        if not ok:
+            raise ValueError(f"audit field {key!r} has a bad value {value!r}")
+    return data

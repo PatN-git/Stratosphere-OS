@@ -1057,11 +1057,82 @@ def test_audit_file_equals_audit_json(repo):
 
 @pytest.mark.parametrize("payload", [
     "not json", "[1]", '{"spec_r1": "2"}', '{"spec_r1": -1}', '{"spec_r1": true}', '{"surprise": 1}', '{"watch": -1}', '{"watch": "3"}',
-    '{"input": "medium"}', '{"phase1": 3}', '{"std_tier": ""}',
+    '{"watch_r1": -1}', '{"watch_r1": true}', '{"watch_r1": "1"}', '{"watch_r1": 1.5}',
+    '{"std_hard_r1": -1}', '{"std_hard_r1": false}', '{"std_judg_r1": -1}', '{"std_judg_r1": true}',
+    '{"spec": 0}', '{"input": "medium"}', '{"phase1": 3}', '{"phase1": true}', '{"phase1": ""}',
+    '{"phase1": "audit-only"}', '{"phase1": "PASS|FAIL"}', '{"phase1": "flash"}', '{"phase1": "sonnet"}', '{"phase1": "skip"}',
+    '{"phase1": "trigger:"}', '{"phase1": "trigger:AFK"}', '{"phase1": "trigger:bad space"}', '{"phase1": "trigger:afk\\n"}',
+    '{"std_tier": ""}', '{"std_tier": true}', '{"std_tier": 1}', '{"std_tier": "small|default"}',
+    '{"std_tier": "audit-only"}', '{"std_tier": "flash"}', '{"std_tier": "sonnet"}', '{"std_tier": "skip"}',
 ])
 def test_a_bad_audit_payload_is_a_clean_exit_2(repo, payload):
     commit(repo, "feat(BT-11): one")
     assert_clean_error(audit_run(repo, payload))
+
+
+def test_validate_audit_payload_exported_from_tracker_common():
+    pb = load_pr_body()
+    tc = sys.modules["_tracker_common"]
+    assert set(tc.AUDIT_COUNTS) == {"spec_r1", "spec_final", "std_hard", "std_judg", "watch", "watch_r1", "std_hard_r1", "std_judg_r1"}
+    assert tc.AUDIT_INPUTS == ("lean", "full")
+    assert pb.AUDIT_COUNTS is tc.AUDIT_COUNTS
+    assert pb.AUDIT_INPUTS is tc.AUDIT_INPUTS
+    assert pb.validate_audit_payload is tc.validate_audit_payload
+    sample = {"spec_r1": 1, "watch_r1": 2, "std_hard_r1": 0, "std_judg_r1": 3, "phase1": "trigger:afk", "std_tier": "small", "input": "lean"}
+    assert tc.validate_audit_payload(sample) == sample
+    for bad in (
+        {"phase1": "audit-only"}, {"phase1": "flash"}, {"std_tier": "sonnet"}, {"std_tier": "skip"},
+        {"watch_r1": -1}, {"std_hard_r1": True}, {"std_judg_r1": "0"}, {"unknown": 1}, ["not", "dict"],
+    ):
+        with pytest.raises(ValueError):
+            tc.validate_audit_payload(bad)
+
+
+def test_r1_counts_round_trip_and_survive_rebuild(repo):
+    commit(repo, "feat(BT-11): one")
+    entry = {**AUDIT, "watch": 1, "watch_r1": 4, "std_hard_r1": 2, "std_judg_r1": 5}
+    first = repo / ".tmp" / "p1_r1.md"
+    first.write_text(build(repo, "BT-11", "--audit-json", json.dumps(entry)), encoding="utf-8")
+    assert audit_of(first.read_text(encoding="utf-8")) == {"BT-11": entry}
+    assert build(repo, "BT-11", prior=first) == first.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("fields", [
+    {"phase1": "bypass"},
+    {"phase1": "trigger:afk", "std_tier": "small"},
+    {"phase1": "trigger:security", "std_tier": "default"},
+    {"phase1": "trigger:prd8"},
+    {"phase1": "trigger:a_b-1:2"},
+])
+def test_valid_phase1_and_std_tier_values_accepted(repo, fields):
+    commit(repo, "feat(BT-11): one")
+    body = build(repo, "BT-11", "--audit-json", json.dumps(fields))
+    assert audit_of(body) == {"BT-11": fields}
+
+
+def test_prior_body_file_preserves_legacy_audit_entries_unmodified(repo):
+    commit(repo, "feat(BT-11): one")
+    commit(repo, "feat(BT-12): two")
+    commit(repo, "feat(BT-13): three")
+    legacy_audit = {
+        "BT-11": {"spec_r1": 1, "std_hard": 0, "phase1": "audit-only", "std_tier": "flash", "input": "lean"},
+        "BT-12": {"phase1": "skip", "std_tier": "sonnet"},
+    }
+    prior = repo / ".tmp" / "prior_legacy.md"
+    prior.write_text(
+        "```stratos-pr\nfeatures: [BT-010]\nslices:\n"
+        '  - {id: BT-11, parent: BT-010, summary: "one", verdict: PASS, audit_rounds: 1}\n'
+        '  - {id: BT-12, parent: BT-010, summary: "two", verdict: SKIP, audit_rounds: 0}\n'
+        f"audit: {json.dumps(legacy_audit)}\n```\n",
+        encoding="utf-8",
+    )
+    rebuilt_only = build(repo, "BT-12", prior=prior, verdict="SKIP", rounds=0, summary="two")
+    assert audit_of(rebuilt_only) == legacy_audit
+    new_entry = {"spec_r1": 0, "spec_final": 0, "watch_r1": 1, "watch": 0, "phase1": "trigger:afk", "std_tier": "small", "input": "lean"}
+    bt13_file = repo / ".tmp" / "bt13.json"
+    bt13_file.write_text(json.dumps(new_entry), encoding="utf-8")
+    with_new = build(repo, "BT-13", "--audit-file", bt13_file, prior=prior, summary="three")
+    assert audit_of(with_new) == {**legacy_audit, "BT-13": new_entry}
 
 
 def test_audit_json_and_audit_file_together_or_a_missing_file_are_a_clean_exit_2(repo):

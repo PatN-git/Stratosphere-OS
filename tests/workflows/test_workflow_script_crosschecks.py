@@ -243,3 +243,16 @@ def test_3b_ships_no_report_template():
     refs = DIST / "3b-create-issue" / "references"
     for tpl in ("health-audit-report-template.md", "arch-drift-report-template.md"):
         assert not (refs / tpl).exists(), f"3b ships {tpl}; audit-to-slices.md must not cite report templates"
+
+
+# md-crosscheck: pr-body-and-ship.md audit counts and 4a/3z R1 count names match _tracker_common.validate_audit_payload
+def test_pr_body_reference_and_workflows_document_r1_counts_and_valid_enums():
+    tc = _load("_tracker_common", SRC / "scripts" / "_tracker_common.py")
+    ref = (SRC / "references" / "pr-body-and-ship.md").read_text(encoding="utf-8")
+    for field in tc.AUDIT_COUNTS:
+        assert f"`{field}`" in ref, f"pr-body-and-ship.md missing documented audit field `{field}`"
+    tc.validate_audit_payload({field: 0 for field in tc.AUDIT_COUNTS} | {"phase1": "trigger:afk", "std_tier": "small", "input": "lean"})
+    for wf in ("3z-afk-loop.md", "4a-verify-and-ship.md"):
+        text = (WF / wf).read_text(encoding="utf-8")
+        for field in ("watch_r1", "std_hard_r1", "std_judg_r1"):
+            assert field in text, f"{wf} must document `{field}`"
