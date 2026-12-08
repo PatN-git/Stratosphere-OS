@@ -1,8 +1,8 @@
 ---
 name: index
 description: index of plan-html templates
-version: "1.3.5"
-timestamp: 2026-11-17
+version: "1.3.6"
+timestamp: 2026-12-08
 ---
 
 # Template Index
@@ -15,7 +15,7 @@ Load ONLY the single template file matching the scenario. Never load all files.
 | `status-report` | `status-report.html` | KPI dashboard, health indicators, metric cards |
 | `incident-timeline` | `incident-timeline.html` | Chronological events with severity/impact coloring |
 | `decision-record` | `decision-record.html` | ADR-style: context, options considered, final decision, consequences |
-| `wireframe-compare` | `wireframe-compare.html` | 3 lo-fi UI direction sketches side-by-side for a pick |
+| `wireframe-compare` | `wireframe-compare.html` | 3 lo-fi 2D spatial UI direction sketches (`wireframe` tree + `stack`/`focus`/`side-by-side` viewing modes) for a pick |
 | `plan-document` | `plan-document.html` | Complex plan with sticky TOC, scroll-spy, search filter, and diagrams |
 | `board` | `board.html` | Generic draggable board editor with search filter, tag pills, keyboard navigation (j/k/h/l/1-9), and change payload emitter |
 

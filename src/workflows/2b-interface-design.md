@@ -6,8 +6,8 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: HITL
-version: "1.8.0"
-timestamp: 2026-11-09
+version: "1.8.1"
+timestamp: 2026-12-08
 ---
 
 # Interface Design
@@ -45,7 +45,7 @@ Run the `load-memory` skill to restore session context (read-only).
    - **Feature-on-existing** (Path A A2; Path B feature) → Skip unless ≥2 distinct layouts found.
    - **Path C (non-UI)** → Generate 3 architecture/API alternatives. Use PRD §12 cost warning.
 2. Generate 3 Directions (wireframes, layout/structure only; for Path A/B, no tokens/visual style exploration):
-   - Invoke plan-html: use wireframe-compare template or 3-column CSS grid (labeled regions + 1-line rationale, trade-off matrix row) to render the ephemeral `.tmp/render/docs/design/BT-<padded>-directions.html` (never committed).
+   - Invoke plan-html (`wireframe-compare` template; 2D lo-fi layouts, structure only — no brand tokens) to render the ephemeral `.tmp/render/docs/design/BT-<padded>-directions.html` (never committed).
 3. **5-Lens Check:** Evaluate against desirable, usable, feasible, viable, ethical.
 4. **Red-flag screen (Path C and any new `seam`):** screen each direction against `references/design-red-flags.md`; name the flags that apply, skip the rest. Record hits per direction under "## Direction Alternatives (Considered)". Layout-only Path A/B directions skip it.
 5. **HITL Pick:** Show comparison. Record winner and rejected in docs under "## Direction Alternatives (Considered)".

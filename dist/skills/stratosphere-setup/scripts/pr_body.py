@@ -22,8 +22,9 @@ Used by 4a Phase 5 (and 0b for suite reuse), 3d/4a for the ship unit; the prior 
     parent of each slice row; rows carry `parent: BT-n`); a legacy single `feature:` prior block upgrades on
     rebuild. `Closes #n.` follows the slice lines for each --close epic (--close-parent = close --parent).
     `audit: {"BT-n": {...}}` (a top-level line, only when non-empty) holds each slice's auditor findings: spec_r1,
-    spec_final, std_hard, std_judg, watch (counts), phase1, std_tier (text), input (lean|full). --audit-json/--audit-file
-    replaces the shipped slice's entry; a rebuild without either keeps every prior entry. Old readers ignore the line.
+    spec_final, std_hard, std_judg, watch, watch_r1, std_hard_r1, std_judg_r1 (counts), phase1 (bypass|trigger:*),
+    std_tier (small|default), input (lean|full). --audit-json/--audit-file replaces the shipped slice's entry; a
+    rebuild without either keeps every prior entry. Old readers ignore the line.
   suite  [--dir .tmp] [--allow-scoped]
     Prints the newest reusable `.tmp/3d-suite-BT-*.json` (cmd, observed, head_sha) or nothing + exit 1 with
     `[NO-SUITE] <none|head moved|dirty tree|scoped>` on stderr. Reusable = head_sha is HEAD, or an ancestor with only
@@ -51,7 +52,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _tracker_common import longer_id_globs, resolve_unit
+from _tracker_common import AUDIT_COUNTS, AUDIT_INPUTS, longer_id_globs, resolve_unit, validate_audit_payload
 
 ID = r"BT-(?:\d+|(?:L|LOCAL)-[a-z0-9-]+)"  # a GitHub issue id or a local-backend id
 SCOPE_RE = re.compile(rf"^[a-z]+\(({ID})\):\s*(.*)")
@@ -63,9 +64,6 @@ EXT_RULE_RE = re.compile(r"^[-*\s]*`?([^`\s→]+)`?\s*(?:→|->)\s*`?([\w-]+)`?\
 STR = r'"(?:[^"\\]|\\.)*"'
 SLICE_RE = re.compile(rf"\{{id: ({ID}), (?:parent: ({ID}), )?summary: ({STR}|[^,}}]*), verdict: (\w+), audit_rounds: (\d+)\}}")
 VERDICTS = ("PASS", "WAIVED", "SKIP")
-AUDIT_COUNTS = ("spec_r1", "spec_final", "std_hard", "std_judg", "watch")
-AUDIT_TEXT = ("phase1", "std_tier")
-AUDIT_INPUTS = ("lean", "full")
 PARENT_RE = re.compile(ID)
 TYPE_RE = re.compile(r"[a-z]+")
 NO_PARENT = "—"
@@ -528,8 +526,8 @@ def render_body(rows, features, closing, rec, tags, lists, notes):
 def read_audit(args):
     """The shipped slice's findings from --audit-json / --audit-file as a dict; None when neither is given.
 
-    Raises ValueError on anything but `{spec_r1, spec_final, std_hard, std_judg, watch: int>=0, phase1, std_tier: str, input: lean|full}`;
-    a field left out stays out of the entry (absent is unknown, never 0).
+    Delegates schema validation to `_tracker_common.validate_audit_payload`; a field left out stays out of the
+    entry (absent is unknown, never 0).
     """
     if args.audit_json is not None and args.audit_file is not None:
         raise ValueError("give --audit-json or --audit-file, not both")
@@ -545,20 +543,7 @@ def read_audit(args):
         data = json.loads(raw)
     except json.JSONDecodeError as e:
         raise ValueError(f"audit findings are not JSON: {e}")
-    if not isinstance(data, dict):
-        raise ValueError("audit findings must be a JSON object")
-    for key, value in data.items():
-        if key in AUDIT_COUNTS:
-            ok = isinstance(value, int) and not isinstance(value, bool) and value >= 0
-        elif key in AUDIT_TEXT:
-            ok = isinstance(value, str) and value != ""
-        elif key == "input":
-            ok = value in AUDIT_INPUTS
-        else:
-            raise ValueError(f"unknown audit field {key!r}")
-        if not ok:
-            raise ValueError(f"audit field {key!r} has a bad value {value!r}")
-    return data
+    return validate_audit_payload(data)
 
 
 def cmd_build(args):

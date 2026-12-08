@@ -151,6 +151,27 @@ def test_self_contained_execution_skills_anchor_paths_to_skill_dir(host):
     assert (brainstorm_dir / "references" / "techniques.md").is_file()
 
 
+def test_wireframe_compare_2d_guidance_and_size_limit():
+    """2b delegates 2D lo-fi sketches to wireframe-compare, index.md + wireframe-compare.html hold the
+    2D schema/view modes (progressive disclosure — SKILL.md stays template-agnostic), and template < 400 lines ([[A-003]])."""
+    skills = {d.name: d for d in skill_dirs("dist")}
+    plan_dir = skills["plan-html"]
+    tpl = plan_dir / "assets" / "templates" / "wireframe-compare.html"
+    tpl_text = tpl.read_text(encoding="utf-8")
+    assert len(tpl_text.splitlines()) < 400, "wireframe-compare.html exceeds 400 lines"
+    skill_md = (plan_dir / "SKILL.md").read_text(encoding="utf-8")
+    index_md = (plan_dir / "assets" / "templates" / "index.md").read_text(encoding="utf-8")
+    wf_2b = (skills["2b-interface-design"] / "SKILL.md").read_text(encoding="utf-8")
+    assert "## Wireframe-Compare" not in skill_md, "plan-html/SKILL.md must stay template-agnostic"
+    for text, label in ((index_md, "index.md"), (wf_2b, "2b-interface-design")):
+        assert "wireframe-compare" in text, label
+        assert "2D" in text, label
+    for mode in ("stack", "focus", "side-by-side"):
+        assert mode in index_md, f"index.md missing view mode {mode}"
+        assert mode in tpl_text, f"wireframe-compare.html missing view mode {mode}"
+    assert "3-column CSS grid" not in wf_2b, "2b-interface-design still hardcodes 3-column CSS grid"
+
+
 @pytest.mark.parametrize("host", HOSTS)
 def test_lifecycle_skills_declare_user_only(host):
     """Every host that honours a manual-only signal must get one."""
