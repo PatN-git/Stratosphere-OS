@@ -152,21 +152,23 @@ def test_self_contained_execution_skills_anchor_paths_to_skill_dir(host):
 
 
 def test_wireframe_compare_2d_guidance_and_size_limit():
-    """plan-html and 2b-interface-design must consistently specify 2D wireframe composition
-    and viewing modes, and wireframe-compare.html must stay strictly under 400 lines ([[A-003]])."""
+    """2b delegates 2D lo-fi sketches to wireframe-compare, index.md + wireframe-compare.html hold the
+    2D schema/view modes (progressive disclosure — SKILL.md stays template-agnostic), and template < 400 lines ([[A-003]])."""
     skills = {d.name: d for d in skill_dirs("dist")}
     plan_dir = skills["plan-html"]
     tpl = plan_dir / "assets" / "templates" / "wireframe-compare.html"
-    assert len(tpl.read_text(encoding="utf-8").splitlines()) < 400, "wireframe-compare.html exceeds 400 lines"
+    tpl_text = tpl.read_text(encoding="utf-8")
+    assert len(tpl_text.splitlines()) < 400, "wireframe-compare.html exceeds 400 lines"
     skill_md = (plan_dir / "SKILL.md").read_text(encoding="utf-8")
     index_md = (plan_dir / "assets" / "templates" / "index.md").read_text(encoding="utf-8")
     wf_2b = (skills["2b-interface-design"] / "SKILL.md").read_text(encoding="utf-8")
-    for text, label in ((skill_md, "plan-html/SKILL.md"), (index_md, "index.md"), (wf_2b, "2b-interface-design")):
+    assert "## Wireframe-Compare" not in skill_md, "plan-html/SKILL.md must stay template-agnostic"
+    for text, label in ((index_md, "index.md"), (wf_2b, "2b-interface-design")):
         assert "wireframe-compare" in text, label
         assert "2D" in text, label
     for mode in ("stack", "focus", "side-by-side"):
-        assert mode in skill_md, f"plan-html/SKILL.md missing view mode {mode}"
-        assert mode in wf_2b, f"2b-interface-design missing view mode {mode}"
+        assert mode in index_md, f"index.md missing view mode {mode}"
+        assert mode in tpl_text, f"wireframe-compare.html missing view mode {mode}"
     assert "3-column CSS grid" not in wf_2b, "2b-interface-design still hardcodes 3-column CSS grid"
 
 

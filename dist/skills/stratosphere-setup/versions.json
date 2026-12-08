@@ -226,7 +226,7 @@
       "version": "1.1.0"
     },
     "skills/2b-interface-design/SKILL.md": {
-      "sha256": "19bfb7036ee2fc7e3d9c068fcbe582acc602feeb2a215f3238e632f6ba200cb3",
+      "sha256": "276382ec6e698b1030c55f814bb1c23604e5b1212a094fe15f1f30270f9cf3b1",
       "timestamp": "2026-12-08",
       "version": "1.8.1"
     },
@@ -281,7 +281,7 @@
       "version": "2.1.0"
     },
     "skills/3b-create-issue/SKILL.md": {
-      "sha256": "f69dff902a6e8ba98caafdff506f04704c32dae7df872c2a77f2a34a55b95dc6",
+      "sha256": "9ab08984583f1740506e22ba088432070397667252255945b06fba12982a19bc",
       "timestamp": "2026-12-08",
       "version": "2.11.1"
     },
@@ -351,7 +351,7 @@
       "version": "1.0.2"
     },
     "skills/3z-afk-loop/SKILL.md": {
-      "sha256": "86f612336cbc4a36c5f4474a62761b130c4108cf963436a74c3bf27da8a0ee37",
+      "sha256": "2376f6cfcf73fe39b722e4e3c4bdfa7a9158d6250ed396f634885072f9d0907a",
       "timestamp": "2026-12-08",
       "version": "1.11.3"
     },
@@ -376,7 +376,7 @@
       "version": "1.0.0"
     },
     "skills/3z-afk-loop/references/pr-body-and-ship.md": {
-      "sha256": "5878fdaa2e1b15652def7eebb88ac2b728a6b4280045fbf7db219d531b448ab8",
+      "sha256": "a9f6e869cac4a70257b671f138f6f8c426afa92d32cc5c188f151f4e7813a2c9",
       "timestamp": "2026-12-08",
       "version": "1.3.1"
     },
@@ -436,7 +436,7 @@
       "version": "1.0.0"
     },
     "skills/4a-verify-and-ship/references/pr-body-and-ship.md": {
-      "sha256": "5878fdaa2e1b15652def7eebb88ac2b728a6b4280045fbf7db219d531b448ab8",
+      "sha256": "a9f6e869cac4a70257b671f138f6f8c426afa92d32cc5c188f151f4e7813a2c9",
       "timestamp": "2026-12-08",
       "version": "1.3.1"
     },
@@ -541,9 +541,9 @@
       "version": "1.7.0"
     },
     "skills/plan-html/SKILL.md": {
-      "sha256": "a80e2441e9e8bd9b990ad31c896479ab699b930dba6fbc3c17f5889187ac5e6d",
-      "timestamp": "2026-12-08",
-      "version": "1.2.5"
+      "sha256": "44297912eeddcdd1f77af31de63c53df4ac0670a9e91beada94901bc4e2e9e24",
+      "timestamp": "2026-11-18",
+      "version": "1.2.4"
     },
     "skills/plan-html/assets/templates/index.md": {
       "sha256": "9f4d75d537fd1ca0fe5951605efc6fe6e8d6aa821b6e35aff1a5c8951fcb7541",
