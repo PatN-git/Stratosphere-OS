@@ -351,44 +351,34 @@
       "version": "1.0.2"
     },
     "skills/3z-afk-loop/SKILL.md": {
-      "sha256": "2376f6cfcf73fe39b722e4e3c4bdfa7a9158d6250ed396f634885072f9d0907a",
+      "sha256": "4d05b8ca6696cf0bda9bb9e9b19e75cb80bdf5e9e10ae1aa64f8a3f260903921",
       "timestamp": "2026-12-08",
-      "version": "1.11.3"
+      "version": "1.11.4"
     },
     "skills/3z-afk-loop/references/audit-inputs.md": {
-      "sha256": "a3a617d5239cb95945055f10f676cc8051b08d3cb3aed654fc6eef647c3e83e9",
+      "sha256": "ec9a81ac2c70437945e78d3bef4b9c183e2d03e723c9d962a610e8fadec8f66b",
       "timestamp": "2026-10-28",
-      "version": "1.1.0"
+      "version": "1.1.1"
     },
     "skills/3z-afk-loop/references/auditor-model-tiers.md": {
-      "sha256": "7b4867737a1885d68424031754006df324077a7d5372466225a15e07909eb1f8",
+      "sha256": "eafb9e9e70e7b027711c374157f84cec6eeb87d9205725cfb690e340ab6a0695",
       "timestamp": "2026-11-09",
-      "version": "1.1.0"
+      "version": "1.1.1"
     },
     "skills/3z-afk-loop/references/ci-gate.md": {
       "sha256": "b37e3399a9f2f8be729bb845dec5415b0ce6f94c7e57175c0d8538f1c609635b",
       "timestamp": "2026-10-22",
       "version": "1.0.2"
     },
-    "skills/3z-afk-loop/references/merge-risk-paths.md": {
-      "sha256": "d9806b7302c9048399acf3a5e327b604ecd7f0e48b6e5c3c7de1cb9f265c55e6",
-      "timestamp": "2026-10-05",
-      "version": "1.0.0"
-    },
-    "skills/3z-afk-loop/references/pr-body-and-ship.md": {
-      "sha256": "a9f6e869cac4a70257b671f138f6f8c426afa92d32cc5c188f151f4e7813a2c9",
-      "timestamp": "2026-12-08",
-      "version": "1.3.1"
-    },
     "skills/4a-verify-and-ship/SKILL.md": {
-      "sha256": "71e5374a0b448c6810d4ec045f98291e68965d4d133eeb2cd76427638811c37f",
+      "sha256": "8b3c9aed74cf1db54171162fd5bf2555b599b35d4d4668d2ac1d7a6a1d029bfb",
       "timestamp": "2026-12-08",
-      "version": "1.14.1"
+      "version": "1.14.2"
     },
     "skills/4a-verify-and-ship/references/audit-inputs.md": {
-      "sha256": "a3a617d5239cb95945055f10f676cc8051b08d3cb3aed654fc6eef647c3e83e9",
+      "sha256": "ec9a81ac2c70437945e78d3bef4b9c183e2d03e723c9d962a610e8fadec8f66b",
       "timestamp": "2026-10-28",
-      "version": "1.1.0"
+      "version": "1.1.1"
     },
     "skills/4a-verify-and-ship/references/audit-to-slices.md": {
       "sha256": "b0f00d75d8330b4add8a012bf640e4b49c738a6cd214de02b5e674feb467c730",
@@ -396,9 +386,9 @@
       "version": "1.0.1"
     },
     "skills/4a-verify-and-ship/references/auditor-model-tiers.md": {
-      "sha256": "7b4867737a1885d68424031754006df324077a7d5372466225a15e07909eb1f8",
+      "sha256": "eafb9e9e70e7b027711c374157f84cec6eeb87d9205725cfb690e340ab6a0695",
       "timestamp": "2026-11-09",
-      "version": "1.1.0"
+      "version": "1.1.1"
     },
     "skills/4a-verify-and-ship/references/ci-gate.md": {
       "sha256": "b37e3399a9f2f8be729bb845dec5415b0ce6f94c7e57175c0d8538f1c609635b",
@@ -436,9 +426,9 @@
       "version": "1.0.0"
     },
     "skills/4a-verify-and-ship/references/pr-body-and-ship.md": {
-      "sha256": "a9f6e869cac4a70257b671f138f6f8c426afa92d32cc5c188f151f4e7813a2c9",
+      "sha256": "631a2d7951530f1853c96cd455896674eecf10eec82bb9c030c30f238bbb1337",
       "timestamp": "2026-12-08",
-      "version": "1.3.1"
+      "version": "1.3.2"
     },
     "skills/4a-verify-and-ship/references/terminal-sync-invariant.md": {
       "sha256": "c72fbb857ae4fe476f7155b113647ef0b5a5f2eb508df085dc72d93fabeb9170",

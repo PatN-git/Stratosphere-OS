@@ -107,8 +107,8 @@ def test_4a_audit_only_stops_before_the_hitl_halt_and_defines_its_verdict():
 
 
 def test_audit_only_return_contract_names_the_3z_json_with_verdict_and_coverage_map():
-    line = next(l for l in read_src("references/pr-body-and-ship.md").splitlines() if "`audit-only` returns" in l)
-    assert "Step 2B" in line, "the audit-only return is the 3z Step 2B JSON, verdict and coverage_map included"
+    line = next(l for l in read_src("workflows/4a-verify-and-ship.md").splitlines() if "Returns the 3z Step 2B JSON" in l)
+    assert "coverage map" in line and "verdict" in line, "the audit-only return is the 3z Step 2B JSON, verdict and coverage map included"
 
 
 def test_3d_finds_an_active_branch_through_any_globs_entry():
@@ -289,8 +289,10 @@ def test_4a_and_pr_body_local_close_partial_cleanup_and_unified_gh_wording():
         "4a mentions running -m integration when integration tests are touched or in harness/shim ship gate"
 
 
-def test_3z_step_2b_template_includes_std_tier_phase1_input():
+def test_3z_step_2b_template_keeps_operational_fields_and_omits_retired_telemetry():
     ret = _line("workflows/3z-afk-loop.md", "Return JSON:", "verdict")
-    assert r'\"phase1\"' in ret and r'\"std_tier\"' in ret and r'\"input\"' in ret, \
-        "3z Step 2B Return JSON template must include phase1, std_tier, and input"
+    for field in ("verdict", "coverage_map", "gaps", "watch", "standards", "docs_read", "needs_manual_qa"):
+        assert rf'\"{field}\"' in ret, f"3z Step 2B Return JSON template must include {field}"
+    for retired in ("counts", "phase1", "std_tier", "input"):
+        assert rf'\"{retired}\"' not in ret, f"3z Step 2B Return JSON template must omit retired {retired}"
 

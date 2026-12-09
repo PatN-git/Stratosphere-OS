@@ -1952,16 +1952,50 @@ def test_auto_refresh_sync_fast_forward_and_init(tmp_path, monkeypatch):
     assert s1 in (b_dir / '.memory' / 'BOARD.md').read_text(encoding='utf-8')
 
 
-# --- BT-298: persist structured 4a audit telemetry on local-tracker comments + read-back in get -------------------
+# --- BT-305: retired 4a audit telemetry on local-tracker comments + backward-compatible reads ----------------------
 
-AUDIT_SAMPLE = {
-    'spec_r1': 1, 'spec_final': 0, 'watch_r1': 2, 'watch': 1,
-    'std_hard_r1': 1, 'std_hard': 0, 'std_judg_r1': 2, 'std_judg': 1,
-    'phase1': 'trigger:afk', 'std_tier': 'small', 'input': 'lean',
-}
+def test_comment_never_writes_audit_marker_and_rejects_retired_flags(repo, tmp_path, monkeypatch, capsys):
+    import reconcile
+    monkeypatch.setattr(reconcile, 'gh_available', lambda: pytest.fail('local mode must not call gh'))
+    (repo / '.memory').mkdir(exist_ok=True)
+    arch = repo / '.memory' / 'ARCHITECTURE.md'
+    arch.write_text('---\ntracker: local\n---\n', encoding='utf-8')
+
+    for attr in ('AUDIT_MARKER_RE', '_latest_audit', '_read_audit'):
+        assert not hasattr(issues, attr), f'issues.py still exposes retired {attr}'
+
+    ok('init')
+    s1 = ok('create', '--title', 'Audit slice', '--label', SLICE)
+    tip = _ship(repo, f'feature/{s1}-work', 'feat.txt')
+
+    assert ok('comment', s1, '--body', f'Shipped on feature/{s1}-work @ {tip}') == s1
+    got = json.loads(ok('get', s1))
+    assert 'audit' not in got
+    assert set(got) >= {'id', 'title', 'status', 'labels', 'body', 'comments', 'state'}
+    assert got['id'] == s1 and got['state'] == 'OPEN'
+    assert len(got['comments']) == 1
+    assert f'Shipped on feature/{s1}-work @ {tip}' in got['comments'][0]
+    assert 'stratos:audit' not in got['comments'][0]
+    assert issues._tip_sha(got['comments'][0]) == tip
+
+    comment_file = tmp_path / 'comment.txt'
+    comment_file.write_text('Follow-up note', encoding='utf-8')
+    assert ok('comment', s1, '--body-file', str(comment_file)) == s1
+    got2 = json.loads(ok('get', s1))
+    assert 'audit' not in got2 and 'stratos:audit' not in got2['comments'][1]
+    assert ok('check') == '[CHECK-OK 1 issue(s)]'
+
+    ok('close', s1)
+    assert reconcile.main(['--ids', s1, '--pr-id', s1, '--expect', f'{s1}:status=done', '--arch', str(arch)]) == 0
+    assert f'[MIRROR-OK {s1}]' in capsys.readouterr().out
+
+    for flag in ('--audit-json', '--audit-file'):
+        with pytest.raises(SystemExit) as exc:
+            issues.parser().parse_args(['comment', s1, '--body', 'x', flag, '{}'])
+        assert exc.value.code != 0
 
 
-def test_comment_audit_file_and_json_persist_and_get_read_back(repo, tmp_path, monkeypatch, capsys):
+def test_historical_issues_with_audit_markers_pass_check_get_tip_sha_and_reconcile(repo, monkeypatch, capsys):
     import reconcile
     monkeypatch.setattr(reconcile, 'gh_available', lambda: pytest.fail('local mode must not call gh'))
     (repo / '.memory').mkdir(exist_ok=True)
@@ -1969,71 +2003,30 @@ def test_comment_audit_file_and_json_persist_and_get_read_back(repo, tmp_path, m
     arch.write_text('---\ntracker: local\n---\n', encoding='utf-8')
 
     ok('init')
-    s1 = ok('create', '--title', 'Audit slice', '--label', SLICE)
-    tip = _ship(repo, f'feature/{s1}-work', 'feat.txt')
-    audit_file = tmp_path / '4a-audit.json'
-    audit_file.write_text(json.dumps(AUDIT_SAMPLE), encoding='utf-8')
+    epic = ok('create', '--title', 'Historical Epic', '--label', 'type:feature,tier:epic')
+    s1 = ok('create', '--title', 'Historical Slice', '--label', SLICE, '--parent', epic)
+    tip = _ship(repo, f'feature/{epic}-hist', 'hist.txt')
+    git(repo, 'merge', '--no-ff', '-qm', 'merge hist', f'feature/{epic}-hist')
+    git(repo, 'branch', '-D', f'feature/{epic}-hist')
 
-    assert ok('comment', s1, '--body', f'Shipped on feature/{s1}-work @ {tip}', '--audit-file', str(audit_file)) == s1
-    got = json.loads(ok('get', s1))
-    assert got['audit'] == AUDIT_SAMPLE
-    assert len(got['comments']) == 1
-    assert f'Shipped on feature/{s1}-work @ {tip}' in got['comments'][0]
-    assert '<!-- stratos:audit {' in got['comments'][0]
-    assert issues._tip_sha(got['comments'][0]) == tip
-    assert ok('check') == '[CHECK-OK 1 issue(s)]'
-
+    hist_body = (
+        f'Shipped on feature/{epic}-hist @ {tip}\n'
+        '<!-- stratos:audit {"spec_r1":1,"std_tier":"flash","phase1":"audit-only"} -->'
+    )
+    ok('comment', s1, '--body', hist_body)
+    ok('comment', s1, '--body', 'Follow-up\n<!-- stratos:audit {malformed -->')
     ok('close', s1)
+
+    assert ok('check') == '[CHECK-OK 2 issue(s)]'
+    got = json.loads(ok('get', s1))
+    assert 'audit' not in got
+    assert len(got['comments']) == 2
+    assert 'stratos:audit' in got['comments'][0]
+    assert 'stratos:audit' in got['comments'][1]
+    assert issues._tip_sha(got['comments'][0]) == tip
+    assert issues.make_merged_of(issues.Tracker().store())(s1) == 'merged'
     assert reconcile.main(['--ids', s1, '--pr-id', s1, '--expect', f'{s1}:status=done', '--arch', str(arch)]) == 0
     assert f'[MIRROR-OK {s1}]' in capsys.readouterr().out
-
-    # Subsequent rework comment with --audit-json updates the read-back audit to the latest valid payload
-    rework = {'spec_r1': 0, 'phase1': 'bypass'}
-    assert ok('comment', s1, '--body', f'Shipped on feature/{s1}-work @ {tip}', '--audit-json', json.dumps(rework)) == s1
-    assert json.loads(ok('get', s1))['audit'] == rework
-
-
-def test_comment_invalid_audit_payloads_exit_1_without_mutating_store(repo, tmp_path):
-    ok('init')
-    s1 = ok('create', '--title', 'Guard slice', '--label', SLICE)
-    audit_file = tmp_path / 'valid.json'
-    audit_file.write_text(json.dumps({'phase1': 'bypass'}), encoding='utf-8')
-    before_sha = _tip(repo)
-    before_issue = json.loads(ok('get', s1))
-
-    # Passing both --audit-file and --audit-json
-    code, text = run('comment', s1, '--body', 'Shipped on feat/x @ abc1234',
-                     '--audit-file', str(audit_file), '--audit-json', '{"phase1":"bypass"}')
-    assert code == 1 and text.startswith('[ERROR]')
-    assert _tip(repo) == before_sha and json.loads(ok('get', s1)) == before_issue
-
-    # Missing --audit-file
-    code, text = run('comment', s1, '--body', 'Shipped on feat/x @ abc1234',
-                     '--audit-file', str(tmp_path / 'missing.json'))
-    assert code == 1 and text.startswith('[ERROR]')
-    assert _tip(repo) == before_sha and json.loads(ok('get', s1)) == before_issue
-
-    bad_payloads = [
-        '{not json',
-        '[1, 2]',
-        '{"std_tier": "sonnet"}',
-        '{"phase1": "audit-only"}',
-        '{"spec_r1": -1}',
-        '{"watch_r1": true}',
-        '{"unknown": 1}',
-    ]
-    for raw in bad_payloads:
-        code, text = run('comment', s1, '--body', 'Shipped on feat/x @ abc1234', '--audit-json', raw)
-        assert code == 1 and text.startswith('[ERROR]'), (raw, code, text)
-        assert _tip(repo) == before_sha
-        assert json.loads(ok('get', s1)) == before_issue
-
-        bad_file = tmp_path / 'bad.json'
-        bad_file.write_text(raw, encoding='utf-8')
-        code, text = run('comment', s1, '--body', 'Shipped on feat/x @ abc1234', '--audit-file', str(bad_file))
-        assert code == 1 and text.startswith('[ERROR]'), (raw, code, text)
-        assert _tip(repo) == before_sha
-        assert json.loads(ok('get', s1)) == before_issue
 
 
 def test_legacy_issues_without_audit_marker_pass_check_get_tip_sha_and_reconcile(repo, monkeypatch, capsys):
@@ -2055,7 +2048,7 @@ def test_legacy_issues_without_audit_marker_pass_check_get_tip_sha_and_reconcile
 
     assert ok('check') == '[CHECK-OK 2 issue(s)]'
     got = json.loads(ok('get', s1))
-    assert got['audit'] is None
+    assert 'audit' not in got
     assert issues._tip_sha(got['comments'][0]) == tip
     assert issues.make_merged_of(issues.Tracker().store())(s1) == 'merged'
     assert reconcile.main(['--ids', s1, '--pr-id', s1, '--expect', f'{s1}:status=done', '--arch', str(arch)]) == 0
