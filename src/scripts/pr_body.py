@@ -5,7 +5,7 @@ Used by 4a Phase 5 (and 0b for suite reuse), 3d/4a for the ship unit; the prior 
 
   build  --slice BT-n --summary "..." --verdict PASS|WAIVED|SKIP --audit-rounds N
          [--manual-qa] [--post-merge S]... [--deviation S]... [--ref ID]... [--notes TEXT]
-         [--audit-json J | --audit-file F] [--prior-body-file F] [--base REF] [--risk-paths F] [--suite-json F]
+         [--prior-body-file F] [--base REF] [--risk-paths F] [--suite-json F]
          [--parent BT-n] [--epic BT-n]... [--close BT-n]... [--close-parent] [--allow-scoped] [--out F]
     Prints the PR body: `Closes #n.` lines, one ```stratos-pr block, optional `## Notes`.
     Slices = BT scope of every `<type>(BT-n):` commit in `git log --no-merges <base>..HEAD`. The shipped slice
@@ -21,10 +21,6 @@ Used by 4a Phase 5 (and 0b for suite reuse), 3d/4a for the ship unit; the prior 
     (else exit 2). The block's `features: [BT-n, ...]` lists every epic in the PR (prior block + --parent + the
     parent of each slice row; rows carry `parent: BT-n`); a legacy single `feature:` prior block upgrades on
     rebuild. `Closes #n.` follows the slice lines for each --close epic (--close-parent = close --parent).
-    `audit: {"BT-n": {...}}` (a top-level line, only when non-empty) holds each slice's auditor findings: spec_r1,
-    spec_final, std_hard, std_judg, watch, watch_r1, std_hard_r1, std_judg_r1 (counts), phase1 (bypass|trigger:*),
-    std_tier (small|default), input (lean|full). --audit-json/--audit-file replaces the shipped slice's entry; a
-    rebuild without either keeps every prior entry. Old readers ignore the line.
   suite  [--dir .tmp] [--allow-scoped]
     Prints the newest reusable `.tmp/3d-suite-BT-*.json` (cmd, observed, head_sha) or nothing + exit 1 with
     `[NO-SUITE] <none|head moved|dirty tree|scoped>` on stderr. Reusable = head_sha is HEAD, or an ancestor with only
@@ -52,7 +48,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _tracker_common import AUDIT_COUNTS, AUDIT_INPUTS, longer_id_globs, resolve_unit, validate_audit_payload
+from _tracker_common import longer_id_globs, resolve_unit
 
 ID = r"BT-(?:\d+|(?:L|LOCAL)-[a-z0-9-]+)"  # a GitHub issue id or a local-backend id
 SCOPE_RE = re.compile(rf"^[a-z]+\(({ID})\):\s*(.*)")
@@ -215,13 +211,6 @@ def parse_prior(text):
             lists[name] = []
     refs = re.search(r"^refs: \[(.*)\]$", blk, re.M)
     lists["refs"] = [r.strip() for r in refs.group(1).split(",") if r.strip()] if refs else []
-    lists["audit"] = {}
-    audit_line = re.search(r"^audit: (\{.*)$", blk, re.M)
-    if audit_line:
-        try:
-            lists["audit"] = json.loads(audit_line.group(1))
-        except json.JSONDecodeError:
-            print("[PR-BODY-WARN] unparsed prior audit line: earlier audit findings are dropped from this body", file=sys.stderr)
     notes = re.search(r"^## Notes\n(.*)$", text, re.M | re.S)
     return features, prior, lists, (notes.group(1).strip() if notes else "")
 
@@ -516,42 +505,13 @@ def render_body(rows, features, closing, rec, tags, lists, notes):
     out += [f'test: {{cmd: {dumps(rec["cmd"])}, observed: {dumps(rec["observed"])}, at: {rec["head_sha"]}}}',
             f"risk: [{', '.join(tags) if tags else 'none'}]",
             f"post_merge: {dumps(lists['post_merge'])}", f"deviations: {dumps(lists['deviations'])}",
-            *([f"audit: {dumps(lists['audit'])}"] if lists["audit"] else []),
             f"refs: [{', '.join(lists['refs'])}]", "```"]
     if notes:
         out += ["## Notes", notes]
     return "\n".join(out) + "\n"
 
 
-def read_audit(args):
-    """The shipped slice's findings from --audit-json / --audit-file as a dict; None when neither is given.
-
-    Delegates schema validation to `_tracker_common.validate_audit_payload`; a field left out stays out of the
-    entry (absent is unknown, never 0).
-    """
-    if args.audit_json is not None and args.audit_file is not None:
-        raise ValueError("give --audit-json or --audit-file, not both")
-    raw = args.audit_json
-    if args.audit_file is not None:
-        try:
-            raw = Path(args.audit_file).read_text(encoding="utf-8-sig")
-        except (OSError, ValueError) as e:
-            raise ValueError(f"cannot read --audit-file: {e}")
-    if raw is None:
-        return None
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError as e:
-        raise ValueError(f"audit findings are not JSON: {e}")
-    return validate_audit_payload(data)
-
-
 def cmd_build(args):
-    try:
-        audit = read_audit(args)
-    except ValueError as e:
-        print(f"[PR-BODY-ERROR] {e}", file=sys.stderr)
-        return 2
     if args.parent is not None and not PARENT_RE.fullmatch(args.parent):
         print(f"[PR-BODY-ERROR] --parent must look like BT-<n> or BT-L-<nnn>-<slug>, got {args.parent!r}", file=sys.stderr)
         return 2
@@ -613,12 +573,10 @@ def cmd_build(args):
     closing = union([canon(c) for c in args.close],
                     [canon(args.parent or (prior_features[0] if prior_features else args.slice))] if args.close_parent else [])
 
-    ship_id = ship_row[0]  # the audit key spells the id as the row does
     qa = [f"manual-QA: {args.slice}"] if args.manual_qa else []
     lists = {"post_merge": union(prior_lists["post_merge"], args.post_merge, qa),
              "deviations": union(prior_lists["deviations"], args.deviation),
-             "refs": union(prior_lists["refs"], args.ref),
-             "audit": {**prior_lists["audit"], **({ship_id: audit} if audit else {})}}
+             "refs": union(prior_lists["refs"], args.ref)}
     notes = args.notes if args.notes is not None else prior_notes
     tags = changed_risk_tags(base, args.risk_paths)
     body = render_body(rows, features, closing, rec, tags, lists, notes)
@@ -668,8 +626,6 @@ def build_parser():
     b.add_argument("--post-merge", action="append", default=[])
     b.add_argument("--deviation", action="append", default=[])
     b.add_argument("--ref", action="append", default=[])
-    b.add_argument("--audit-json", help="the shipped slice's auditor findings as one JSON object (see the module doc)")
-    b.add_argument("--audit-file", help="the same JSON read from a file (PowerShell strips inner quotes from an argument)")
     b.add_argument("--notes")
     b.add_argument("--prior-body-file")
     b.add_argument("--base", help="base ref; default: merge-base with origin/HEAD's branch, then origin/main|master, "

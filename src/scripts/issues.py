@@ -40,7 +40,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _ice import candidates, ice_from_body
 from _tracker_common import (NONE_TOKENS, csv_list, edge_verdict, effective_blockers, longer_id_globs, make_row,
-                             resolve_unit, validate_audit_payload)
+                             resolve_unit)
 
 ROOT = 'docs/issues'
 ARCHIVE = f'{ROOT}/archive'
@@ -78,7 +78,6 @@ README_TEXT = (
     "## Area labels\n")
 MAX_RETRIES = 3
 COMMENTS = '\n<!-- issues.py: comments -->\n## Comments\n'  # the marker keeps a body's own `## Comments` heading body text
-AUDIT_MARKER_RE = re.compile(r'<!--\s*stratos:audit\s+(\{[^\n]*?\})\s*-->')
 
 
 class IssuesError(RuntimeError):
@@ -344,21 +343,9 @@ def summary(issue):
     return {k: issue[k] for k in FIELDS if k != 'type'} | {'state': 'CLOSED' if issue['closed'] else 'OPEN'}
 
 
-def _latest_audit(comments):
-    """Latest valid `<!-- stratos:audit <json> -->` dict from an issue's comments, else None."""
-    found = None
-    for comment in comments or ():
-        for raw in AUDIT_MARKER_RE.findall(comment):
-            try:
-                found = validate_audit_payload(json.loads(raw))
-            except (json.JSONDecodeError, ValueError):
-                continue
-    return found
-
-
 def full(issue):
-    """`get`'s JSON: the summary plus the body, comment lines, and parsed audit telemetry (tracker_switch.read_rows reads the same)."""
-    return summary(issue) | {'body': issue['body'], 'comments': issue['comments'], 'audit': _latest_audit(issue['comments'])}
+    """`get`'s JSON: the summary plus the body and comment lines."""
+    return summary(issue) | {'body': issue['body'], 'comments': issue['comments']}
 
 
 def select(store, status=None, labels=(), milestone=None, parent=None, include_closed=False):
@@ -1077,34 +1064,7 @@ def _comment_entry(text):
     return '\n'.join([f"- {today()}: {lines[0]}"] + [f"  {l}" for l in lines[1:]])
 
 
-def _read_audit(a):
-    """Parse and validate optional `--audit-json` / `--audit-file` as one audit telemetry dict, or None."""
-    audit_json = getattr(a, 'audit_json', None)
-    audit_file = getattr(a, 'audit_file', None)
-    if audit_json is not None and audit_file is not None:
-        raise IssuesError("[ERROR] give --audit-json or --audit-file, not both")
-    raw = audit_json
-    if audit_file is not None:
-        try:
-            raw = Path(audit_file).read_text(encoding='utf-8-sig')
-        except (OSError, ValueError) as e:
-            raise IssuesError(f"[ERROR] cannot read --audit-file: {e}") from e
-    if raw is None:
-        return None
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError as e:
-        raise IssuesError(f"[ERROR] audit findings are not JSON: {e}") from e
-    try:
-        return validate_audit_payload(data)
-    except ValueError as e:
-        raise IssuesError(f"[ERROR] {e}") from e
-
-
 def cmd_comment(store, a):
-    audit = getattr(a, '_audit', None)
-    if audit is None and (getattr(a, 'audit_json', None) is not None or getattr(a, 'audit_file', None) is not None):
-        audit = _read_audit(a)
     issue = store.get(a.id)
     bt = issue['id']
     text = a.body if a.body is not None else _body(a.body_file)
@@ -1114,9 +1074,6 @@ def cmd_comment(store, a):
         note.parent.mkdir(parents=True, exist_ok=True)
         note.write_text(text, encoding='utf-8')
         return {}, bt
-    if audit is not None:
-        marker = f"<!-- stratos:audit {json.dumps(audit, separators=(',', ':'), ensure_ascii=False)} -->"
-        text = f"{text.rstrip()}\n{marker}" if text.strip() else marker
     issue['comments'].append(_comment_entry(text))
     issue['updated'] = now()
     return store.changes(issue), bt
@@ -1495,8 +1452,6 @@ def parser():
     p.add_argument('--title'); p.add_argument('--body-file')
     p = sub.add_parser('comment'); p.add_argument('id')
     g = p.add_mutually_exclusive_group(required=True); g.add_argument('--body'); g.add_argument('--body-file')
-    p.add_argument('--audit-json', help='audit telemetry JSON object for this slice')
-    p.add_argument('--audit-file', help='path to audit telemetry JSON file (PowerShell-safe)')
     p = sub.add_parser('claim'); p.add_argument('id'); p.add_argument('--by')
     p = sub.add_parser('close'); p.add_argument('id'); p.add_argument('--reason', default='completed')
     p = sub.add_parser('reopen'); p.add_argument('id'); p.add_argument('--status')
@@ -1560,8 +1515,6 @@ def run(a, out):
     elif a.cmd == 'summary':
         out(cmd_summary(tracker.store(), a))
     elif a.cmd in WRITES:
-        if a.cmd == 'comment':
-            a._audit = _read_audit(a)
         out(tracker.write(lambda s: WRITES[a.cmd](s, a), f"issues: {a.cmd} {getattr(a, 'id', '') or getattr(a, 'title', '') or getattr(a, 'name', '') or getattr(a, 'file', '')}".strip()))
     else:
         store = tracker.store()

@@ -958,11 +958,8 @@ def test_epic_ids_are_padded_and_padding_variants_collapse(repo):
     assert r.stdout.splitlines()[:3] == ["Closes #11.", "Closes #10.", ""]
 
 
-# --- BT-202: the `audit:` findings line ---------------------------------------------------------
+# --- BT-305: retired `audit:` findings line & legacy tolerance ----------------------------------
 
-AUDIT = {"spec_r1": 2, "spec_final": 0, "std_hard": 1, "std_judg": 3, "phase1": "trigger:size", "std_tier": "small", "input": "lean"}
-
-# Frozen copy of the pre-BT-202 reader (SLICE_RE and parse_prior): old vendored pr_body.py copies must keep reading new bodies.
 OLD_STR = r'"(?:[^"\\]|\\.)*"'
 OLD_SLICE_RE = re.compile(rf"\{{id: (BT-\d+), (?:parent: (BT-\d+), )?summary: ({OLD_STR}|[^,}}]*), verdict: (\w+), audit_rounds: (\d+)\}}")
 
@@ -989,186 +986,99 @@ def old_parse_prior(pb, text):
     return features, prior, lists, unparsed
 
 
-def audit_of(body):
-    return json.loads(field(body, "audit"))
-
-
-def audit_run(repo, payload, *extra):
-    return build_raw(repo, "--audit-json", payload if isinstance(payload, str) else json.dumps(payload), *extra,
-                     suite=write_suite(repo))
-
-
-def test_audit_entry_is_written_as_a_top_level_line_keyed_by_slice_id(repo):
-    commit(repo, "feat(BT-11): one")
-    body = build(repo, "BT-11", "--audit-json", json.dumps(AUDIT))
-    assert audit_of(body) == {"BT-11": AUDIT}
-    assert [s[0] for s in slices(body)] == ["BT-11"] and slices(body)[0][3] == "1"
-
-
-def test_the_watch_count_round_trips_next_to_the_other_findings(repo):
-    commit(repo, "feat(BT-11): one")
-    first = repo / ".tmp" / "p1.md"
-    first.write_text(build(repo, "BT-11", "--audit-json", json.dumps({**AUDIT, "watch": 3})), encoding="utf-8")
-    assert audit_of(first.read_text(encoding="utf-8")) == {"BT-11": {**AUDIT, "watch": 3}}
-    assert build(repo, "BT-11", prior=first) == first.read_text(encoding="utf-8")  # a rebuild without the flag keeps it
-
-
-def test_a_missing_audit_field_stays_absent_never_zero(repo):
-    commit(repo, "feat(BT-11): one")
-    assert audit_of(build(repo, "BT-11", "--audit-json", json.dumps({"spec_r1": 1}))) == {"BT-11": {"spec_r1": 1}}
-
-
-def test_a_body_without_audit_data_has_no_audit_line(repo):
-    commit(repo, "feat(BT-11): one")
-    assert "audit:" not in build(repo, "BT-11")
-
-
-def test_audit_entries_union_across_slices_and_survive_a_rebuild_without_the_flag(repo):
-    commit(repo, "feat(BT-11): one")
-    p1 = repo / ".tmp" / "p1.md"
-    p1.write_text(build(repo, "BT-11", "--audit-json", json.dumps(AUDIT)), encoding="utf-8")
-    commit(repo, "feat(BT-12): two")
-    p2 = repo / ".tmp" / "p2.md"
-    second = {"spec_r1": 0, "std_hard": 4}
-    p2.write_text(build(repo, "BT-12", "--audit-json", json.dumps(second), prior=p1), encoding="utf-8")
-    assert audit_of(p2.read_text(encoding="utf-8")) == {"BT-11": AUDIT, "BT-12": second}
-    # 4a step 8 rebuilds the body with no audit flag: the entries and the whole body stay identical
-    assert build(repo, "BT-12", prior=p2) == p2.read_text(encoding="utf-8")
-
-
-def test_the_fresh_audit_flag_replaces_that_slices_prior_entry_only(repo):
-    commit(repo, "feat(BT-11): one")
-    commit(repo, "feat(BT-12): two")
-    p1 = repo / ".tmp" / "p1.md"
-    p1.write_text(build(repo, "BT-11", "--audit-json", json.dumps(AUDIT)), encoding="utf-8")
-    body = build(repo, "BT-12", "--audit-json", json.dumps({"std_hard": 9}), prior=p1)
-    again = repo / ".tmp" / "again.md"
-    again.write_text(body, encoding="utf-8")
-    body = build(repo, "BT-11", "--audit-json", json.dumps({"spec_r1": 5}), prior=again)
-    assert audit_of(body) == {"BT-11": {"spec_r1": 5}, "BT-12": {"std_hard": 9}}
-
-
-def test_audit_file_equals_audit_json(repo):
-    commit(repo, "feat(BT-11): one")
-    f = repo / ".tmp" / "audit.json"
-    f.write_text(json.dumps(AUDIT), encoding="utf-8")
-    assert audit_of(build(repo, "BT-11", "--audit-file", f)) == {"BT-11": AUDIT}
-
-
-@pytest.mark.parametrize("payload", [
-    "not json", "[1]", '{"spec_r1": "2"}', '{"spec_r1": -1}', '{"spec_r1": true}', '{"surprise": 1}', '{"watch": -1}', '{"watch": "3"}',
-    '{"watch_r1": -1}', '{"watch_r1": true}', '{"watch_r1": "1"}', '{"watch_r1": 1.5}',
-    '{"std_hard_r1": -1}', '{"std_hard_r1": false}', '{"std_judg_r1": -1}', '{"std_judg_r1": true}',
-    '{"spec": 0}', '{"input": "medium"}', '{"phase1": 3}', '{"phase1": true}', '{"phase1": ""}',
-    '{"phase1": "audit-only"}', '{"phase1": "PASS|FAIL"}', '{"phase1": "flash"}', '{"phase1": "sonnet"}', '{"phase1": "skip"}',
-    '{"phase1": "trigger:"}', '{"phase1": "trigger:AFK"}', '{"phase1": "trigger:bad space"}', '{"phase1": "trigger:afk\\n"}',
-    '{"std_tier": ""}', '{"std_tier": true}', '{"std_tier": 1}', '{"std_tier": "small|default"}',
-    '{"std_tier": "audit-only"}', '{"std_tier": "flash"}', '{"std_tier": "sonnet"}', '{"std_tier": "skip"}',
-])
-def test_a_bad_audit_payload_is_a_clean_exit_2(repo, payload):
-    commit(repo, "feat(BT-11): one")
-    assert_clean_error(audit_run(repo, payload))
-
-
-def test_validate_audit_payload_exported_from_tracker_common():
+def test_a_body_has_no_audit_line_and_build_rejects_retired_audit_flags(repo):
     pb = load_pr_body()
-    tc = sys.modules["_tracker_common"]
-    assert set(tc.AUDIT_COUNTS) == {"spec_r1", "spec_final", "std_hard", "std_judg", "watch", "watch_r1", "std_hard_r1", "std_judg_r1"}
-    assert tc.AUDIT_INPUTS == ("lean", "full")
-    assert pb.AUDIT_COUNTS is tc.AUDIT_COUNTS
-    assert pb.AUDIT_INPUTS is tc.AUDIT_INPUTS
-    assert pb.validate_audit_payload is tc.validate_audit_payload
-    sample = {"spec_r1": 1, "watch_r1": 2, "std_hard_r1": 0, "std_judg_r1": 3, "phase1": "trigger:afk", "std_tier": "small", "input": "lean"}
-    assert tc.validate_audit_payload(sample) == sample
-    for bad in (
-        {"phase1": "audit-only"}, {"phase1": "flash"}, {"std_tier": "sonnet"}, {"std_tier": "skip"},
-        {"watch_r1": -1}, {"std_hard_r1": True}, {"std_judg_r1": "0"}, {"unknown": 1}, ["not", "dict"],
-    ):
-        with pytest.raises(ValueError):
-            tc.validate_audit_payload(bad)
+    sub = pb.build_parser()._subparsers._group_actions[0].choices["build"]
+    accepted = {flag for action in sub._actions for flag in action.option_strings}
+    assert "--audit-json" not in accepted
+    assert "--audit-file" not in accepted
 
-
-def test_r1_counts_round_trip_and_survive_rebuild(repo):
     commit(repo, "feat(BT-11): one")
-    entry = {**AUDIT, "watch": 1, "watch_r1": 4, "std_hard_r1": 2, "std_judg_r1": 5}
-    first = repo / ".tmp" / "p1_r1.md"
-    first.write_text(build(repo, "BT-11", "--audit-json", json.dumps(entry)), encoding="utf-8")
-    assert audit_of(first.read_text(encoding="utf-8")) == {"BT-11": entry}
-    assert build(repo, "BT-11", prior=first) == first.read_text(encoding="utf-8")
+    for verdict, rounds in (("PASS", "1"), ("WAIVED", "2"), ("SKIP", "0")):
+        body = build(repo, "BT-11", verdict=verdict, rounds=rounds)
+        assert "audit:" not in body
+        assert "Closes #11." in body
+        assert field(body, "features") == "[BT-010]"
+        assert slices(body) == [("BT-11", '"did a thing"', verdict, rounds)]
+        assert field(body, "risk") == "[none]"
+
+    suite = write_suite(repo)
+    for flag in ("--audit-json", "--audit-file"):
+        r = build_raw(repo, flag, "{}", suite=suite)
+        assert r.returncode == 2
+        assert not r.stdout
 
 
-@pytest.mark.parametrize("fields", [
-    {"phase1": "bypass"},
-    {"phase1": "trigger:afk", "std_tier": "small"},
-    {"phase1": "trigger:security", "std_tier": "default"},
-    {"phase1": "trigger:prd8"},
-    {"phase1": "trigger:a_b-1:2"},
-])
-def test_valid_phase1_and_std_tier_values_accepted(repo, fields):
-    commit(repo, "feat(BT-11): one")
-    body = build(repo, "BT-11", "--audit-json", json.dumps(fields))
-    assert audit_of(body) == {"BT-11": fields}
-
-
-def test_prior_body_file_preserves_legacy_audit_entries_unmodified(repo):
+def test_prior_body_file_with_legacy_or_malformed_audit_lines_rebuilds_cleanly(repo):
+    pb = load_pr_body()
     commit(repo, "feat(BT-11): one")
     commit(repo, "feat(BT-12): two")
-    commit(repo, "feat(BT-13): three")
     legacy_audit = {
-        "BT-11": {"spec_r1": 1, "std_hard": 0, "phase1": "audit-only", "std_tier": "flash", "input": "lean"},
+        "BT-11": {"spec_r1": 1, "watch_r1": 2, "std_hard_r1": 0, "std_judg_r1": 1, "phase1": "audit-only", "std_tier": "flash", "input": "lean"},
         "BT-12": {"phase1": "skip", "std_tier": "sonnet"},
     }
-    prior = repo / ".tmp" / "prior_legacy.md"
-    prior.write_text(
-        "```stratos-pr\nfeatures: [BT-010]\nslices:\n"
-        '  - {id: BT-11, parent: BT-010, summary: "one", verdict: PASS, audit_rounds: 1}\n'
-        '  - {id: BT-12, parent: BT-010, summary: "two", verdict: SKIP, audit_rounds: 0}\n'
-        f"audit: {json.dumps(legacy_audit)}\n```\n",
-        encoding="utf-8",
-    )
-    rebuilt_only = build(repo, "BT-12", prior=prior, verdict="SKIP", rounds=0, summary="two")
-    assert audit_of(rebuilt_only) == legacy_audit
-    new_entry = {"spec_r1": 0, "spec_final": 0, "watch_r1": 1, "watch": 0, "phase1": "trigger:afk", "std_tier": "small", "input": "lean"}
-    bt13_file = repo / ".tmp" / "bt13.json"
-    bt13_file.write_text(json.dumps(new_entry), encoding="utf-8")
-    with_new = build(repo, "BT-13", "--audit-file", bt13_file, prior=prior, summary="three")
-    assert audit_of(with_new) == {**legacy_audit, "BT-13": new_entry}
+    for audit_line in (f"audit: {json.dumps(legacy_audit)}", "audit: {}", "audit: {oops"):
+        prior_text = (
+            "Closes #11.\n\n"
+            "```stratos-pr\nfeatures: [BT-010]\nslices:\n"
+            '  - {id: BT-11, parent: BT-010, summary: "one", verdict: PASS, audit_rounds: 1}\n'
+            '  - {id: BT-12, parent: BT-010, summary: "two", verdict: SKIP, audit_rounds: 0}\n'
+            'test: {cmd: "pytest", observed: "1 passed", at: abc1234}\n'
+            "risk: [none]\n"
+            'post_merge: ["keep"]\n'
+            'deviations: ["dev-1"]\n'
+            f"{audit_line}\n"
+            "refs: [A-003]\n```\n"
+            "## Notes\nRoot cause note.\n"
+        )
+        _, _, parsed_lists, parsed_notes = pb.parse_prior(prior_text)
+        assert "audit" not in parsed_lists
+        assert parsed_lists["post_merge"] == ["keep"]
+        assert parsed_lists["deviations"] == ["dev-1"]
+        assert parsed_lists["refs"] == ["A-003"]
+        assert parsed_notes == "Root cause note."
+
+        prior = repo / ".tmp" / "prior_legacy.md"
+        prior.write_text(prior_text, encoding="utf-8")
+        r = build_raw(repo, "--prior-body-file", prior, "--parent", "BT-10", "--close-parent", suite=write_suite(repo))
+        assert r.returncode == 0, r.stderr
+        assert "[PR-BODY-WARN]" not in r.stderr
+        assert "audit:" not in r.stdout
+        assert "Closes #11." in r.stdout and "Closes #12." in r.stdout and "Closes #10." in r.stdout
+        assert field(r.stdout, "features") == "[BT-010]"
+        assert slices(r.stdout) == [
+            ("BT-11", '"s"', "PASS", "1"),
+            ("BT-12", '"two"', "SKIP", "0"),
+        ]
+        assert json.loads(field(r.stdout, "post_merge")) == ["keep"]
+        assert json.loads(field(r.stdout, "deviations")) == ["dev-1"]
+        assert field(r.stdout, "refs") == "[A-003]"
+        assert "## Notes\nRoot cause note." in r.stdout
 
 
-def test_audit_json_and_audit_file_together_or_a_missing_file_are_a_clean_exit_2(repo):
-    commit(repo, "feat(BT-11): one")
-    f = repo / ".tmp" / "audit.json"
-    f.write_text(json.dumps(AUDIT), encoding="utf-8")
-    assert_clean_error(audit_run(repo, AUDIT, "--audit-file", f))
-    suite = write_suite(repo)
-    r = build_raw(repo, "--audit-file", repo / ".tmp" / "missing.json", suite=suite)
-    assert_clean_error(r)
-
-
-def test_pre_bt_202_readers_still_read_a_body_with_an_audit_line(repo, capsys):
+def test_pre_bt_202_readers_still_read_a_body_without_audit_line(repo):
     pb = load_pr_body()
     commit(repo, "feat(BT-11): one")
     commit(repo, "feat(BT-12): two")
     p1 = repo / ".tmp" / "p1.md"
-    p1.write_text(build(repo, "BT-11", "--post-merge", "step", "--audit-json", json.dumps(AUDIT)), encoding="utf-8")
-    body = build(repo, "BT-12", "--audit-json", json.dumps({"std_hard": 1}), prior=p1)
-    assert field(body, "audit")
+    p1.write_text(build(repo, "BT-11", "--post-merge", "step"), encoding="utf-8")
+    body = build(repo, "BT-12", prior=p1)
+    assert "audit:" not in body
     rows = [ln for ln in block(body).splitlines() if ln.startswith("  - {id:")]
-    assert rows and all(OLD_SLICE_RE.search(ln) for ln in rows)  # no PENDING reversion by an old reader
+    assert rows and all(OLD_SLICE_RE.search(ln) for ln in rows)
     features, prior, lists, unparsed = old_parse_prior(pb, body)
     assert unparsed == [] and sorted(prior) == [11, 12] and prior[11][3] == "PASS"
     assert lists["post_merge"] == ["step"]
     assert features == pb.parse_prior(body)[0] and prior == pb.parse_prior(body)[1]
 
 
-def test_a_malformed_prior_audit_line_warns_and_keeps_the_rest(repo):
-    commit(repo, "feat(BT-11): one")
-    prior = repo / ".tmp" / "prior.md"
-    prior.write_text("```stratos-pr\nfeatures: [BT-010]\nslices:\n  - {id: BT-11, parent: BT-010, summary: \"x\", "
-                     "verdict: PASS, audit_rounds: 1}\npost_merge: [\"keep\"]\naudit: {oops\n```\n", encoding="utf-8")
-    r = build_raw(repo, "--prior-body-file", prior, "--parent", "BT-10", suite=write_suite(repo))
-    assert r.returncode == 0 and "[PR-BODY-WARN]" in r.stderr and "audit" in r.stderr
-    assert json.loads(field(r.stdout, "post_merge")) == ["keep"] and "audit:" not in r.stdout
+def test_tracker_common_retires_audit_telemetry_symbols():
+    pb = load_pr_body()
+    tc = sys.modules["_tracker_common"]
+    for attr in ("AUDIT_COUNTS", "AUDIT_TIERS", "AUDIT_INPUTS", "PHASE1_RE", "validate_audit_payload"):
+        assert not hasattr(tc, attr), f"_tracker_common still exposes retired {attr}"
+        assert not hasattr(pb, attr), f"pr_body still exposes retired {attr}"
+    assert not hasattr(pb, "read_audit")
 
 
 # --- tracker: github: epic detection and parents come from GitHub, and fail closed (BT-195) -----------------
@@ -1443,7 +1353,7 @@ def test_prior_pending_row_can_still_be_filtered_as_epic(repo):
     assert "Closes #10." not in body
 
 
-def test_local_ship_audit_payload_persists_through_issues_and_reconcile_without_github(repo, tmp_path, monkeypatch, capsys):
+def test_local_ship_persists_through_issues_and_reconcile_without_github(repo, tmp_path, monkeypatch, capsys):
     sys.path.insert(0, str(SCRIPT.parent))
     import issues
     import reconcile
@@ -1459,18 +1369,14 @@ def test_local_ship_audit_payload_persists_through_issues_and_reconcile_without_
     assert issues.main(["create", "--title", "Local ship slice", "--label", "type:improvement,mode:AFK,tier:slice,size:medium"], out=created.append) == 0
     s1 = created[0]
     sha = commit(repo, f"improvement({s1}): implement")
-    audit_file = repo / ".tmp" / f"4a-audit-{s1}.json"
-    payload = {"spec_r1": 1, "spec_final": 0, "watch_r1": 1, "watch": 0, "std_hard_r1": 0, "std_hard": 0,
-               "std_judg_r1": 1, "std_judg": 0, "phase1": "trigger:afk", "std_tier": "small", "input": "lean"}
-    audit_file.write_text(json.dumps(payload), encoding="utf-8")
 
-    assert issues.main(["comment", s1, "--body", f"Shipped on feat/BT-10-x @ {sha}", "--audit-file", str(audit_file)], out=lambda _: None) == 0
+    assert issues.main(["comment", s1, "--body", f"Shipped on feat/BT-10-x @ {sha}"], out=lambda _: None) == 0
     assert issues.main(["close", s1], out=lambda _: None) == 0
 
     got_lines = []
     assert issues.main(["get", s1], out=got_lines.append) == 0
     got = json.loads("\n".join(got_lines))
-    assert got["audit"] == payload
+    assert "audit" not in got
     assert issues._tip_sha(got["comments"][0]) == sha
     assert issues.main(["check"], out=lambda _: None) == 0
     assert reconcile.main(["--ids", s1, "--pr-id", s1, "--expect", f"{s1}:status=done", "--arch", str(arch)]) == 0

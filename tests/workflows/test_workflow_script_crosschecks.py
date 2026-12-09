@@ -123,7 +123,8 @@ def test_workflow_pr_body_unit_and_build_calls_use_only_real_flags():
     assert {"--slice", "--milestone", "--parent", "--parent-milestone"} <= seen["unit"]
     assert "--branch" in seen["unit"], "4a step 1 must check the branch with `pr_body.py unit --branch`"
     assert "--close" in seen["build"], "4a step 8 must rebuild the body with `pr_body.py build --close`"
-    assert "--audit-file" in seen["build"], "4a step 5 must pass the auditor findings with `pr_body.py build --audit-file`"
+    assert "--audit-file" not in seen["build"] and "--audit-json" not in seen["build"]
+    assert "--audit-file" not in accepted["build"] and "--audit-json" not in accepted["build"]
 
 
 # md-crosscheck: workflow reconcile --edges literals vs reconcile.py's real argparse
@@ -219,20 +220,15 @@ def test_auditor_tier_reference_has_one_row_per_host_and_is_fanned_into_4a_and_3
         assert (DIST / skill / "references" / "auditor-model-tiers.md").is_file(), f"build did not fan the tier reference into {skill}"
 
 
-# md-crosscheck: the 3z Step 2B return template vs what pr_body.py accepts as audit findings
-def _audit_ok(**fields):
-    ns = type("A", (), {"audit_json": json.dumps(fields), "audit_file": None})()
-    pr_body.read_audit(ns)
-
-
-def test_3z_return_template_never_carries_a_value_pr_body_rejects():
-    line = next(l for l in (WF / "3z-afk-loop.md").read_text(encoding="utf-8").splitlines() if "Return JSON:" in l and "counts" in l)
+# md-crosscheck: 3z Step 2B return template keeps operational fields and drops retired telemetry
+def test_3z_return_template_carries_operational_fields_without_retired_telemetry():
+    line = next(l for l in (WF / "3z-afk-loop.md").read_text(encoding="utf-8").splitlines() if "Return JSON:" in l and "verdict" in l)
     line = re.sub(r'\\"verdict\\": [^,]+,', "", line).replace('\\"', '"')
     template, _ = json.JSONDecoder().raw_decode(line[line.index("{"):])
-    for key in ("phase1", "std_tier", "input"):
-        if key in template:
-            _audit_ok(**{key: template[key]})
-    _audit_ok(**{k: v for k, v in template["counts"].items() if k != "spec"})
+    for key in ("coverage_map", "docs_read", "needs_manual_qa", "gaps", "watch", "standards"):
+        assert key in template, f"3z Step 2B template missing operational field {key!r}"
+    for retired in ("counts", "phase1", "std_tier", "input"):
+        assert retired not in template, f"3z Step 2B template still carries retired {retired!r}"
 
 
 def test_build_ships_the_ladder_into_0b():
@@ -245,29 +241,34 @@ def test_3b_ships_no_report_template():
         assert not (refs / tpl).exists(), f"3b ships {tpl}; audit-to-slices.md must not cite report templates"
 
 
-# md-crosscheck: pr-body-and-ship.md audit counts and 4a/3z R1 count names match _tracker_common.validate_audit_payload
-def test_pr_body_reference_and_workflows_document_r1_counts_and_valid_enums():
+# md-crosscheck: retired telemetry markers/fields absent across 4a, 3z, and references; operational contracts preserved
+def test_workflows_and_references_retire_audit_telemetry():
     tc = _load("_tracker_common", SRC / "scripts" / "_tracker_common.py")
+    for attr in ("AUDIT_COUNTS", "AUDIT_TIERS", "AUDIT_INPUTS", "PHASE1_RE", "validate_audit_payload"):
+        assert not hasattr(tc, attr), f"_tracker_common still defines retired {attr}"
+    retired_tokens = (".tmp/4a-audit-", "--audit-file", "--audit-json", "stratos:audit",
+                      "std_tier", "spec_r1", "watch_r1", "std_hard_r1", "std_judg_r1")
+    targets = [
+        WF / "4a-verify-and-ship.md",
+        WF / "3z-afk-loop.md",
+        SRC / "references" / "pr-body-and-ship.md",
+        SRC / "references" / "audit-inputs.md",
+        SRC / "references" / "auditor-model-tiers.md",
+    ]
+    for path in targets:
+        text = path.read_text(encoding="utf-8")
+        for tok in retired_tokens:
+            assert tok not in text, f"{path.name} still references retired telemetry token {tok!r}"
+    assert "auditor_model: small" in _4a()
+    assert "auditor_model: small" in (WF / "3z-afk-loop.md").read_text(encoding="utf-8")
     ref = (SRC / "references" / "pr-body-and-ship.md").read_text(encoding="utf-8")
-    for field in tc.AUDIT_COUNTS:
-        assert f"`{field}`" in ref, f"pr-body-and-ship.md missing documented audit field `{field}`"
-    tc.validate_audit_payload({field: 0 for field in tc.AUDIT_COUNTS} | {"phase1": "trigger:afk", "std_tier": "small", "input": "lean"})
-    for wf in ("3z-afk-loop.md", "4a-verify-and-ship.md"):
-        text = (WF / wf).read_text(encoding="utf-8")
-        for field in ("watch_r1", "std_hard_r1", "std_judg_r1"):
-            assert field in text, f"{wf} must document `{field}`"
+    assert "Legacy `audit:` lines" in ref and "ignored" in ref
 
 
-# md-crosscheck: 4a, 3z, and pr-body-and-ship wire --audit-file onto local no-PR issues.py comment calls
-def test_local_no_pr_workflows_wire_audit_file_onto_issues_comment():
+# md-crosscheck: 4a local no-PR comment call uses issues.py comment without --audit-file
+def test_local_no_pr_workflows_post_shipped_comment_without_audit_file():
     text_4a = _4a()
     step6 = text_4a[text_4a.index("6. **PR-link comment"):text_4a.index("7. **Ship-status:**")]
-    assert "issues.py comment" in step6 and "--audit-file .tmp/4a-audit-BT-<padded>.json" in step6
-
-    text_3z = (WF / "3z-afk-loop.md").read_text(encoding="utf-8")
-    assert "VERIFIED-LOCAL" in text_3z
-    assert "issues.py comment" in text_3z and "--audit-file .tmp/4a-audit-BT-<padded>.json" in text_3z
-
-    ref = (SRC / "references" / "pr-body-and-ship.md").read_text(encoding="utf-8")
-    assert "issues.py comment" in ref and "--audit-file" in ref and "issues.py get" in ref
+    assert "issues.py comment" in step6 and "--audit-file" not in step6
+    assert "Shipped on <branch> @ $(git rev-parse HEAD)" in step6
 

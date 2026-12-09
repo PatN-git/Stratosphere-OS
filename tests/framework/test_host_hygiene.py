@@ -139,7 +139,7 @@ def test_auditor_model_tiers_documents_antigravity_model_enum():
         assert val in text
     assert "invoke_subagent" in text
     assert "Model" in text
-    assert 'version: "1.1.0"' in text
+    assert 'version: "1.1.1"' in text
 
 
 
