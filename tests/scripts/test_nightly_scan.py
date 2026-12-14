@@ -385,3 +385,117 @@ def test_the_scan_is_wired_like_nightly_state():
     assert '"nightly_scan.py"' in scaffold
     verify = (REPO_ROOT / "tests" / "runners" / "verify_scripts.py").read_text(encoding="utf-8")
     assert 'rel_str == "scripts/nightly_scan.py"' in verify and '".agents/scripts/nightly_scan.py"' in verify
+
+
+def test_agy_call_less_error_message_and_planner_response_excluded_from_errors(env):
+    here = str(env["project"])
+    target = str(env["project"] / "a.py")
+    agy_session(env, "api-outage", [
+        step(iso(13, 0), [("run_command", {"CommandLine": "git status", "Cwd": here})]),
+        step(iso(13, 1), [], status="ERROR", kind="ERROR_MESSAGE", error="SENTINEL_HTTP_503"),
+        step(iso(13, 2), [], status="ERROR", kind="ERROR_MESSAGE", error="SENTINEL_HTTP_503_2"),
+        step(iso(13, 3), [], status="INVALID", kind="PLANNER_RESPONSE", error="SENTINEL_TIMEOUT"),
+        step(iso(13, 4), [], status="ERROR", kind="PLANNER_RESPONSE"),
+    ])
+    agy_session(env, "real-tool-err", [
+        step(iso(13, 0), [("run_command", {"CommandLine": "bad-cmd", "Cwd": here})], status="ERROR"),
+        step(iso(13, 1), [("view_file", {"AbsolutePath": target})]),
+        step(iso(13, 2), [], status="ERROR", kind="GENERIC", error="SENTINEL_GENERIC"),
+        step(iso(13, 3), [], status="ERROR", kind="CHECKPOINT"),
+        step(iso(13, 4), [("edit_file", {"Path": target})], status="ERROR", kind="PLANNER_RESPONSE"),
+    ])
+    data = as_json(env)
+    sessions = data["hosts"]["agy"]["sessions"]
+    assert [s["id"] for s in sessions] == ["real-tool-err", "api-outage"]
+    by_id = {s["id"]: s for s in sessions}
+    assert by_id["api-outage"]["errors"] == 0 and by_id["api-outage"]["failing"] == []
+    assert by_id["real-tool-err"]["errors"] == 4
+    assert by_id["real-tool-err"]["failing"] == [
+        {"tool": "run_command", "target": "bad-cmd"},
+        {"tool": "view_file", "target": cut(target)},
+        {"tool": "CHECKPOINT", "target": ""},
+        {"tool": "edit_file", "target": cut(target)},
+    ]
+    assert "SENTINEL" not in run(env)
+
+
+def test_repeats_excludes_mutating_tools_differentiates_read_ranges_and_invalidates_on_edit(env):
+    here = str(env["project"])
+    f_a = str(env["project"] / "a.py")
+    f_b = str(env["project"] / "b.py")
+    write(env["cdir"] / "c.jsonl", [
+        use("c1", "Edit", {"file_path": "a.py"}, iso(13, 0)),
+        use("c2", "Edit", {"file_path": "a.py"}, iso(13, 1)),
+        use("c3", "MultiEdit", {"file_path": "a.py"}, iso(13, 2)),
+        use("c4", "MultiEdit", {"file_path": "a.py"}, iso(13, 3)),
+        use("c5", "Write", {"file_path": "b.py"}, iso(13, 4)),
+        use("c6", "Write", {"file_path": "b.py"}, iso(13, 5)),
+        use("c7", "NotebookEdit", {"notebook_path": "c.ipynb"}, iso(13, 6)),
+        use("c8", "NotebookEdit", {"notebook_path": "c.ipynb"}, iso(13, 7)),
+        use("c9", "Read", {"file_path": "x.py", "offset": 1, "limit": 50}, iso(13, 8)),
+        use("c10", "Read", {"file_path": "x.py", "offset": 51, "limit": 50}, iso(13, 9)),
+        use("c11", "Read", {"file_path": "x.py", "offset": 1, "limit": 50}, iso(13, 10)),
+        use("c12", "Edit", {"file_path": "x.py"}, iso(13, 11)),
+        use("c13", "Read", {"file_path": "x.py", "offset": 1, "limit": 50}, iso(13, 12)),
+        use("c14", "Read", {"file_path": "y.py"}, iso(13, 13)),
+        use("c15", "Read", {"file_path": "y.py"}, iso(13, 14)),
+        use("c16", "Bash", {"command": "git status"}, iso(13, 15)),
+        use("c17", "Bash", {"command": "git status"}, iso(13, 16)),
+    ])
+    agy_session(env, "g", [
+        step(iso(13, 0), [("edit_file", {"Path": f_a}), ("edit_file", {"Path": f_a})]),
+        step(iso(13, 1), [("write_file", {"Path": f_b}), ("write_file", {"Path": f_b})]),
+        step(iso(13, 2), [("replace_file_content", {"TargetFile": f_a}), ("replace_file_content", {"TargetFile": f_a})]),
+        step(iso(13, 3), [("multi_replace_file_content", {"TargetFile": f_a}), ("multi_replace_file_content", {"TargetFile": f_a})]),
+        step(iso(13, 4), [("write_to_file", {"TargetFile": f_b}), ("write_to_file", {"TargetFile": f_b})]),
+        step(iso(13, 5), [("read_file", {"Path": f_a, "StartLine": 1, "EndLine": 40})]),
+        step(iso(13, 6), [("read_file", {"Path": f_a, "StartLine": 41, "EndLine": 80})]),
+        step(iso(13, 7), [("view_file", {"AbsolutePath": f_a, "StartLine": 1, "EndLine": 40})]),
+        step(iso(13, 8), [("view_file", {"AbsolutePath": f_a, "StartLine": 1, "EndLine": 40})]),
+        step(iso(13, 9), [("edit_file", {"Path": f_a})]),
+        step(iso(13, 10), [("view_file", {"AbsolutePath": f_a, "StartLine": 1, "EndLine": 40})]),
+        step(iso(13, 11), [("run_command", {"CommandLine": "pytest", "Cwd": here}),
+                           ("run_command", {"CommandLine": "pytest", "Cwd": here})]),
+    ])
+    js = as_json(env)
+    cs = js["hosts"]["claude"]["sessions"][0]
+    gs = js["hosts"]["agy"]["sessions"][0]
+    assert cs["tool_calls"] == 17 and cs["repeats"] == 3  # c11 (dup ranged Read), c15 (dup Read y.py), c17 (dup Bash)
+    assert gs["tool_calls"] == 18 and gs["repeats"] == 2  # step 8 (dup ranged view_file), step 11 (dup run_command)
+
+
+def test_stale_watermark_warns_on_stderr_without_breaking_stdout_json(tmp_path, env):
+    repo = tmp_path / "gitproj"
+    repo.mkdir()
+    git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True, check=True)
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "T")
+    git("config", "user.email", "t@example.com")
+    state = repo / "docs" / "nightly" / ".last-run.json"
+    state.parent.mkdir(parents=True)
+    state.write_text(json.dumps({"last_run": "2026-10-10T12:00:00Z"}), encoding="utf-8")
+    git("add", ".")
+    git("commit", "-qm", "old watermark")
+    git("branch", "feat/old")
+    state.write_text(json.dumps({"last_run": "2026-10-14T12:00:00Z"}), encoding="utf-8")
+    git("add", ".")
+    git("commit", "-qm", "newer watermark on main")
+    git("checkout", "-q", "feat/old")
+
+    r = subprocess.run(
+        [sys.executable, str(SCRIPT), "--project", str(repo), "--claude-root", str(env["claude"]),
+         "--agy-root", str(env["agy"]), "--json"],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    assert r.returncode == 0
+    assert "[STALE-WATERMARK]" in r.stderr
+    parsed = json.loads(r.stdout)
+    assert parsed["since"] == "2026-10-10T12:00:00Z"
+
+    git("checkout", "-q", "main")
+    r_main = subprocess.run(
+        [sys.executable, str(SCRIPT), "--project", str(repo), "--claude-root", str(env["claude"]),
+         "--agy-root", str(env["agy"]), "--json"],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    assert r_main.returncode == 0 and "[STALE-WATERMARK]" not in r_main.stderr

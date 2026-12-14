@@ -1489,7 +1489,7 @@ def _dump(value):
 
 def run(a, out):
     if frontmatter_key(at_top(a.arch), 'tracker') == 'github':  # a stale local store must not read as the live one
-        raise IssuesError("[TRACKER-GITHUB] issues.py is the local backend; use the gh forms (references/tracker-verbs-github.md)")
+        raise IssuesError("[TRACKER-GITHUB] issues.py is the local backend; use .agents/scripts/tracker.py or gh issue commands")
     tracker = Tracker(a.arch)
     if a.cmd == 'branch':
         out(tracker.branch)

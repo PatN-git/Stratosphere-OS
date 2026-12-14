@@ -6,14 +6,14 @@
       "version": "3.7.1"
     },
     "assets/templates/constitution/CLAUDE.md": {
-      "sha256": "5764d6def9e0c6bd0ed43d007fc2cca000858a52e4993b0c356b6bb19176b708",
-      "timestamp": "2026-07-15",
-      "version": "1.2.0"
+      "sha256": "502175b9b4d0bc111e63f228f6d14572de13a902be96dc66220c6fc3fbe27cdc",
+      "timestamp": "2026-12-14",
+      "version": "1.2.1"
     },
     "assets/templates/constitution/GEMINI.md": {
-      "sha256": "cfbf783d541a9abca6f7b2eb2eebddaee4969aabbd68ba6bd3b8178988c0c841",
-      "timestamp": "2026-07-15",
-      "version": "1.2.0"
+      "sha256": "86f5eeb2d172177ce61882c9edc30222db902c3a91138422d13a387f01120684",
+      "timestamp": "2026-12-14",
+      "version": "1.2.1"
     },
     "assets/templates/memory/ARCHITECTURE.md": {
       "sha256": "e5c8435f986a4eeda9cf63f062f7e024f5f7e435f945b04257056655fecee2e7",
@@ -71,9 +71,9 @@
       "version": "1.4.0"
     },
     "skills/0b-stop-session/SKILL.md": {
-      "sha256": "bcd77cae279543dc3f3ae20c9089f0246588b1bd22e6c99ff50bd644b65a8890",
-      "timestamp": "2026-11-18",
-      "version": "1.11.0"
+      "sha256": "72741de712b46a13fa7a9e3c0a4184aabe229a4c435d6ce71fc16f25805c3da1",
+      "timestamp": "2026-12-14",
+      "version": "1.11.1"
     },
     "skills/0b-stop-session/references/environment-fix-ladder.md": {
       "sha256": "b7ddb1dfe173ad458678d4c5a20a8c019f4efb1f4afe875698ac14c307a388cc",
@@ -106,9 +106,9 @@
       "version": "1.1.0"
     },
     "skills/0d-nightly-consolidation/SKILL.md": {
-      "sha256": "6f3d70010762519f504eb335a4adb377cdfe164eef534bfdebf42d25b0e05fb6",
-      "timestamp": "2026-11-18",
-      "version": "1.9.0"
+      "sha256": "aeafa10fa432551f4c31f1ecc42650cf75b5fa0873aa7c289c971f45ec9db6a1",
+      "timestamp": "2026-12-14",
+      "version": "1.10.0"
     },
     "skills/0d-nightly-consolidation/references/environment-fix-ladder.md": {
       "sha256": "b7ddb1dfe173ad458678d4c5a20a8c019f4efb1f4afe875698ac14c307a388cc",
