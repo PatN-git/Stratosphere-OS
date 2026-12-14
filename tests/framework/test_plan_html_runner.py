@@ -4,8 +4,6 @@ from pathlib import Path
 import shutil
 import subprocess
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNNERS_DIR = REPO_ROOT / "tests" / "runners"
 ENTRY_POINT = RUNNERS_DIR / "verify_plan_html.mjs"
@@ -32,8 +30,7 @@ def test_runners_mjs_use_lf_line_endings():
 
 def test_verify_plan_html_passes_all_suites():
     node = shutil.which("node")
-    if node is None:
-        pytest.skip("node executable not found on PATH")
+    assert node is not None, "node executable must be available on PATH"
     res = subprocess.run(
         [node, str(ENTRY_POINT)],
         cwd=str(REPO_ROOT),
