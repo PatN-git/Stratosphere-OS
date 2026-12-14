@@ -283,7 +283,9 @@ def cmd_get(a, backend, out=print):
 def cmd_list(a, backend, out=print):
     if backend == "github":
         cmd = ["issue", "list", "--json", "number,title,labels,milestone"]
-        if getattr(a, "state", None):
+        if getattr(a, "all", False):
+            cmd.extend(["--state", "all", "--limit", "500"])
+        elif getattr(a, "state", None):
             cmd.extend(["--state", a.state])
         for l in getattr(a, "label", None) or []:
             cmd.extend(["--label", l])

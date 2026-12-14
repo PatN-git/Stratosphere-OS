@@ -139,7 +139,7 @@ def test_auditor_model_tiers_documents_antigravity_model_enum():
         assert val in text
     assert "invoke_subagent" in text
     assert "Model" in text
-    assert 'version: "1.1.0"' in text
+    assert 'version: "1.1.1"' in text
 
 
 
@@ -201,4 +201,20 @@ def test_authoring_guides_prescribe_skill_dir_and_skills_dir_citations():
         assert "`plugin`" in text and "`in-repo`" in text, f"{rel} must document plugin vs in-repo delivery"
 
     assert "code-simplifier" in playbook and "on disk" in playbook
+
+
+def test_constitution_pointers_support_plugin_and_in_repo_skills():
+    for name in ("GEMINI.md", "CLAUDE.md"):
+        src_text = read(f"src/constitution/{name}")
+        root_text = read(name)
+        assert src_text == root_text, f"{name} drifted from src/constitution/{name}"
+        assert "Check active skills (plugin bundle or .agents/skills/) for domain-specific playbooks" in src_text
+        assert "Check .agents/skills for" not in src_text
+
+
+def test_0b_and_0d_cite_skill_dir_environment_fix_ladder():
+    for rel in ("src/workflows/0b-stop-session.md", "src/workflows/0d-nightly-consolidation.md"):
+        text = read(rel)
+        assert "<skill-dir>/references/environment-fix-ladder.md" in text
+        assert not re.search(r"(?<!<skill-dir>/)references/environment-fix-ladder\.md", text)
 

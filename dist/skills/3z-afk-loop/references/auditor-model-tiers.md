@@ -1,12 +1,12 @@
 ---
 description: Host-neutral auditor_model tiers and how each host maps a tier to its subagent model setting; used by 4a Phase 2 and 3z Step 2B for the Standards auditor.
-version: "1.1.0"
+version: "1.1.1"
 timestamp: 2026-11-09
 ---
 
 # Auditor model tiers
 
-Only the Standards auditor is tiered; the Spec auditor runs on the default model. A tier is a name, never a model ID (host-neutral). No host model setting, or no mapping below → default model, silently. Record the tier used as `std_tier` (`references/pr-body-and-ship.md` § Audit findings); none → omit.
+Only the Standards auditor is tiered; the Spec auditor runs on the default model. A tier is a name, never a model ID (host-neutral). No host model setting, or no mapping below → default model, silently.
 
 | Host | `small` | default (no tier) |
 |---|---|---|

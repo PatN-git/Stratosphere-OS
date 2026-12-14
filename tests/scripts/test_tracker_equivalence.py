@@ -302,6 +302,12 @@ def test_layer1_github_equivalence(tmp_path):
         [sys.executable, str(TRACKER_PY), "list"],
     )
 
+    # list --all (must pass --state all --limit 500 and include closed issues)
+    assert_step(
+        ["gh", "issue", "list", "--json", "number,title,labels,milestone", "--state", "all", "--limit", "500"],
+        [sys.executable, str(TRACKER_PY), "list", "--all"],
+    )
+
     # wip
     assert_step(
         ["gh", "issue", "list", "--state", "open", "--label", "status:in progress", "--json", "number,title,labels"],
@@ -788,3 +794,47 @@ def test_tracker_resume_note_resolves_shorthand_and_handles_missing_cleanly(tmp_
 
     rc, out, err = run_cmd([sys.executable, str(TRACKER_PY), "resume-note", "999"], root)
     assert rc == 1 and out == "" and "[UNKNOWN 999]" in err and "Traceback" not in err
+
+
+def test_github_list_all_passes_state_all_and_limit_500(tmp_path):
+    root = tmp_path / "gh_list_all"
+    root.mkdir()
+    child = dict(os.environ)
+    env.install_shims(root, child)
+    store = root / "gh-store.json"
+    state = copy.deepcopy(INITIAL_STORE)
+    state["issues"]["1"] = {
+        "number": 1, "id": "I_l3000001", "title": "Open Issue", "body": "",
+        "labels": [{"name": "status:planned"}], "milestone": None, "state": "OPEN",
+        "comments": [], "subIssues": [], "blockedBy": [], "parent": None,
+        "assignees": [], "isPR": False, "isDraft": False,
+        "url": "https://github.com/l3-harness/throwaway/issues/1",
+    }
+    state["issues"]["2"] = {
+        "number": 2, "id": "I_l3000002", "title": "Closed Issue", "body": "",
+        "labels": [{"name": "status:done"}], "milestone": None, "state": "CLOSED",
+        "comments": [], "subIssues": [], "blockedBy": [], "parent": None,
+        "assignees": [], "isPR": False, "isDraft": False,
+        "url": "https://github.com/l3-harness/throwaway/issues/2",
+    }
+    state["next_number"] = 3
+    store.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    child["L3_GH_STORE"] = str(store)
+
+    (root / ".memory").mkdir()
+    (root / ".memory" / "ARCHITECTURE.md").write_text("---\ntype: architecture\ntracker: github\n---\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=str(root), check=True)
+    subprocess.run(["git", "config", "user.name", "T"], cwd=str(root), check=True)
+    subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=str(root), check=True)
+    subprocess.run(["git", "remote", "add", "origin", "https://github.com/l3-harness/throwaway.git"], cwd=str(root), check=True)
+
+    rc, out, err = run_cmd([sys.executable, str(TRACKER_PY), "list", "--all"], root, child)
+    assert rc == 0, err
+    items = json.loads(out)
+    assert [i["number"] for i in items] == [1, 2]
+    invocations = json.loads(store.read_text(encoding="utf-8"))["invocations"]
+    list_calls = [inv for inv in invocations if isinstance(inv, list) and inv[:2] == ["issue", "list"]]
+    assert list_calls, f"no gh issue list invocation recorded: {invocations}"
+    argv = list_calls[-1]
+    assert "--state" in argv and argv[argv.index("--state") + 1] == "all"
+    assert "--limit" in argv and argv[argv.index("--limit") + 1] == "500"
