@@ -143,33 +143,33 @@ def test_auditor_model_tiers_documents_antigravity_model_enum():
 
 
 def test_dual_model_turn_phase_and_audit_only_cap_contracts():
-    tiers = (REPO_ROOT / "src" / "references" / "auditor-model-tiers.md").read_text(encoding="utf-8")
+    tiers = read("src/references/auditor-model-tiers.md")
     assert "Dual-model hosts" in tiers
     assert "calling turn's" in tiers
     assert "do not inherit" in tiers
 
-    w3d = (REPO_ROOT / "src" / "workflows" / "3d-implement-issue.md").read_text(encoding="utf-8")
+    w3d = read("src/workflows/3d-implement-issue.md")
     assert "exit plan mode before Phase 1" in w3d
     assert "single-model without native plan mode" in w3d
     assert "Keep Phases 1–3 inline" in w3d
 
-    w4a = (REPO_ROOT / "src" / "workflows" / "4a-verify-and-ship.md").read_text(encoding="utf-8")
+    w4a = read("src/workflows/4a-verify-and-ship.md")
     assert "audit-only` subagent" in w4a
     assert "never a 3rd nested Spec subagent" in w4a
     assert "execution turn" in w4a and "Feature Acceptance Audit" in w4a
 
-    w3z = (REPO_ROOT / "src" / "workflows" / "3z-afk-loop.md").read_text(encoding="utf-8")
+    w3z = read("src/workflows/3z-afk-loop.md")
     assert "transition to the execution turn before dispatching Phase 2" in w3z
     assert "expected subagent fan-out" in w3z
     assert "size:large" in w3z and "Orchestrator-capable hosts" in w3z
     assert "never a 3rd nested Spec subagent" in w3z
 
-    w4c = (REPO_ROOT / "src" / "workflows" / "4c-codebase-health-audit.md").read_text(encoding="utf-8")
+    w4c = read("src/workflows/4c-codebase-health-audit.md")
     assert "transition to the execution turn before spawning the 4 parallel scanners" in w4c
     assert "**Maintainability Auditor**" in w4c and "auditor_model: small" in w4c
     assert (REPO_ROOT / "dist" / "skills" / "4c-codebase-health-audit" / "references" / "auditor-model-tiers.md").is_file()
 
-    w1c = (REPO_ROOT / "src" / "workflows" / "1c-concept-map.md").read_text(encoding="utf-8")
+    w1c = read("src/workflows/1c-concept-map.md")
     assert "transition to the execution turn before dispatching `mode:AFK` research subagents" in w1c
     assert "**RAT Audit:** Invoke a subagent on `default` (`inherit`)" in w1c
     assert (REPO_ROOT / "dist" / "skills" / "1c-concept-map" / "references" / "auditor-model-tiers.md").is_file()

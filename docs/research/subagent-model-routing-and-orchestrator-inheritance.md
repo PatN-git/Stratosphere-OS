@@ -44,6 +44,17 @@ Four read-only `invoke_subagent(TypeName="self", ...)` diagnostic probes were ex
 
 *Caveat:* `flash_lite` and a standalone UI-selected `Orchestrator (Neon)` session were not separately probed; the table measures the actual active planner/executor split (`gemini-4-neon-high` planner, `gemini-helium-high` executor) inside one session.
 
+### 3.1 Post-Fix Verification Probes (2026-12-21)
+
+After applying the turn-phase and `audit-only` updates (`bf17de1`), two read-only probes were executed from the **execution turn** (`gemini-helium-high`, simulating post-Phase-1 `/3z`):
+
+| Simulated Step | Before (Planner `inherit` / pre-fix) | After (Execution `inherit` / post-fix) |
+|---|---|---|
+| **`3z` Step 2A (`3d` Implementer)** | `gemini-4-neon-high` (Probe 1) | `gemini-helium-high` (`c98fe3db`), `exit_plan_mode: false`, `0` children |
+| **`3z` Step 2B (`4a` `audit-only`, depth 1)** | `gemini-4-neon-high` + risk of 3rd nested Spec subagent | `gemini-helium-high` (`c6b8df52`), `spec_subagent_spawned: false`, `total_child_subagents_spawned: 1`, `std_tier: small` |
+| **Standards Auditor (depth 2, `small`/`flash`)** | `gemini-4-hydrogen-tiered-high` (Probe 3) | `gemini-4-hydrogen-tiered-high` (`0cb038ab`) |
+| **Outcome** | `2–3+` `gemini-4-neon-high` subagents/slice; up to `3` per verify pass | **`0` `gemini-4-neon-high` subagents/slice**; verify passes capped at **`2`** |
+
 ## 4. Key Findings
 
 1. **`Model: "inherit"` clones the calling turn's single model — never the dual-model Orchestrator loop.** All 4 subagents reported `exit_plan_mode: no`. Dispatching `inherit` from a planning turn clones the frontier planner (`gemini-4-neon-high`); dispatching from an execution turn clones the execution model (`gemini-helium-high`).
