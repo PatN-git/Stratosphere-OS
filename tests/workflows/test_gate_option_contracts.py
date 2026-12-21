@@ -157,9 +157,74 @@ def test_stratosphere_update_batched_constitution_multiselect():
     )
 
 
+def test_bt308_lead_disposition_and_3z_bounded_polish_contracts():
+    w4a = read_src("workflows/4a-verify-and-ship.md")
+    w3z = read_src("workflows/3z-afk-loop.md")
+    cs = read_src("references/confidence-scale.md")
+
+    # 4a Clean Exit requires Spec, Standards, and Watch all zero (keeping Phase 4)
+    phase2 = w4a.split("## Phase 2:", 1)[1].split("## Phase 3:", 1)[0]
+    clean_exit = phase2.split("### Clean Exit Rule", 1)[1]
+    assert "no Watch items" in clean_exit and "Phase 4" in clean_exit
+    assert "route into Phase 3 **Lead Disposition**" in clean_exit
+
+    # 4a Phase 1 [SKIP] emits bypass reason + card + §5 prompt
+    phase1 = w4a.split("## Phase 1:", 1)[1].split("## Phase 2:", 1)[0]
+    assert "bypass reason + gate card" in phase1 and "output-mode.md" in phase1
+
+    # 4a Phase 3 Lead Disposition: read-only, <= 1 read/grep, never 40-59, strict deferral bar
+    phase3 = w4a.split("## Phase 3:", 1)[1].split("## Phase 4:", 1)[0]
+    assert "strictly read-only on production code" in phase3
+    assert "### 4. Lead Disposition (Read-Only Triage)" in phase3
+    assert "≤ 1" in phase3 and "zero extra subagents" in phase3
+    assert "never** inspect withheld `40–59`" in phase3
+    for token in ("Fix now", "Defer", "Dismiss", "Defer -> sibling:BT-<n>", "Defer -> post_merge", "Defer -> standalone"):
+        assert token in phase3, f"4a Phase 3 Lead Disposition missing {token!r}"
+    assert "Disposition Plan" in phase3
+
+    # 4a Phase 4 branches Advisory [PASS] on 0 vs >= 1 Fix now, and Dismiss All & Ship routing
+    phase4 = w4a.split("## Phase 4:", 1)[1].split("## Phase 5:", 1)[0]
+    assert '["(Recommended) Address Findings in 3d", "Dismiss All & Ship", "Defer (Stay Local)"]' in phase4
+    assert "Dismiss All & Ship" in phase4 and "skips deferral persistence" in phase4
+    assert "Disposition Plan" in phase4
+
+    # 4a Phase 5 tracker-neutral deferral persistence
+    phase5 = w4a.split("## Phase 5:", 1)[1]
+    assert "tracker.py` `comment`" in phase5
+    assert '--post-merge "noticed: <line>"' in phase5
+    assert "Shipped on <branch> @ $(git rev-parse HEAD)" in phase5
+    assert "skip on `Dismiss All & Ship`" in phase5
+
+    # 3z Step 2B disposition tags, Step 2C bounded polish (max 1, attempt += 1, never blocks [PASS]), Step 3A forwarding
+    step2b = w3z.split("### Step 2B:", 1)[1].split("### Step 2C:", 1)[0]
+    assert "Lead Disposition" in step2b
+    assert "{item, severity, disposition, target, rationale}" in step2b
+    assert "verifies those fixes and checks" in step2b
+
+    step2c = w3z.split("### Step 2C:", 1)[1].split("## Phase 3:", 1)[0]
+    assert "polish_used = 0" in step2c and "polish_used = 1" in step2c
+    assert "attempt < 3" in step2c and "attempt += 1" in step2c
+    assert "never** mark a `[PASS]` slice `status:blocked`" in step2c
+
+    step3a = w3z.split("### Step 3A:", 1)[1].split("### Step 3B:", 1)[0]
+    assert '--post-merge "noticed: <line>"' in step3a and "Defer -> sibling:BT-<m>" in step3a
+
+    # 3z Phase 4 pre-0b Unit Disposition Proposal excludes Dismissed items from halting
+    w3z_phase4 = w3z.split("## Phase 4:", 1)[1].split("## Phase 5:", 1)[0]
+    assert "Unit Disposition Proposal" in w3z_phase4
+    assert "`Dismiss`ed items never trigger this halt" in w3z_phase4
+    assert '["(Recommended) Accept & Close Session (0b)", "Mint /3b Follow-ups", "Keep Open for 3d Polish"]' in w3z_phase4
+    assert '["(Recommended) Keep Open for 3d Polish", "Mint /3b Follow-ups", "Accept & Close Session (0b)"]' in w3z_phase4
+
+    # confidence-scale aligned with 3z single bounded non-blocking polish pass
+    assert 'version: "1.2.1"' in cs
+    assert "failure retry" in cs and "pre-ship polish pass" in cs
+
+
 def test_dist_skills_match_src_gate_contracts():
     pairs = [
         ("workflows/0b-stop-session.md", "0b-stop-session/SKILL.md"),
+        ("workflows/3z-afk-loop.md", "3z-afk-loop/SKILL.md"),
         ("workflows/4a-verify-and-ship.md", "4a-verify-and-ship/SKILL.md"),
         ("workflows/3a-version-planning.md", "3a-version-planning/SKILL.md"),
         ("workflows/0d-nightly-consolidation.md", "0d-nightly-consolidation/SKILL.md"),

@@ -1,6 +1,7 @@
 # proposals
 
 * [[docs/proposals/0f-walk-me-through-concept|0f Walk Me Through — Concept Brief]] - Concept and draft body for a user-invoked skill that makes the chain behind a result, or the behavior of a planned change, visible in few plain words, so a non-technical owner judges outcomes and choices instead of code.
+* [[4a-3z-lead-disposition-proposal|Proposal: Read-Only Lead Disposition in 4a & Pre-PR Polish in 3z]] - Upfront read-only triage with strict deferral bar in 4a and bounded pre-PR Watch/Hard-breach polish in 3z.
 * [[FEAT-discovery-pipeline-quality-fixes-proposal|Workflow Proposal: discovery→design pipeline quality fixes (1a / 1b / 1c / 2a / 2b)]]
 * [[FEAT-planning-soundness-and-impact-check-proposal|Workflow Proposal: planning soundness via upstream scaffolding (+ an impact check)]]
 * [[NEW-5a-distribution-and-growth|Workflow Proposal: 5a_distribution-and-growth]]

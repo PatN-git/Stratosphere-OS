@@ -6,7 +6,7 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: HITL
-version: "1.15.0"
+version: "1.16.0"
 timestamp: 2026-12-21
 ---
 
@@ -22,9 +22,9 @@ Run the `load-memory` skill to restore session context (read-only).
 ## Phase 1: Value-Add Gate
 *Input:* slice issue + parent PRD §8 (`<parentId>` resolved as in Phase 2).
 0. **Clean-tree guard (every gate, incl. `ship-only`):** run `git status --porcelain`. Any path outside `.memory/`, `docs/`, `.tmp/` (untracked files and generated output such as `dist/` or `theme.tokens.css` included) → HALT: `[UNCOMMITTED] <paths> — commit via /3d-implement-issue first (or stash/remove unrelated files); 4a audits committed work only.` Then run `python .agents/scripts/floor_guard.py`: exit 1 → HALT `[FLOOR] <findings> — fix via /3d-implement-issue (a loosening needs a human-merged Floor exceptions row)`; exit 2 (could not run) halts the same, never a pass. Both run before the bypasses below.
-1. If task is pure UI/cosmetic (layout/CSS/view/copy/visual polish with no data/logic invariants) → Output: `[SKIP] Cosmetic task. Audit bypassed.` In HITL, proceed directly to Phase 4: Unified Ship Verification Gate (under `audit-only`, return `[SKIP]` without entering Phase 4).
+1. If task is pure UI/cosmetic (layout/CSS/view/copy/visual polish with no data/logic invariants) → Output: `[SKIP] Cosmetic task. Audit bypassed.` In HITL, proceed directly to Phase 4: Unified Ship Verification Gate, emitting the concise bypass reason + gate card + `.agents/rules/output-mode.md` §5 same-turn prompt or markdown fallback (under `audit-only`, return `[SKIP]` without entering Phase 4).
 2. If task touches security/RLS, auth, billing/entitlements, core math/algorithms, covers a PRD §8 Definition of Done item, or is `[size:large]` / `[mode:AFK]` → proceed to Phase 2: Execution (Context Isolation).
-3. Else, bypass audit (Output: `[SKIP] Audit bypassed.`): in HITL, proceed directly to Phase 4: Unified Ship Verification Gate (under `audit-only`, return `[SKIP]` without entering Phase 4).
+3. Else, bypass audit (Output: `[SKIP] Audit bypassed.`): in HITL, proceed directly to Phase 4: Unified Ship Verification Gate, emitting the concise bypass reason + gate card + `.agents/rules/output-mode.md` §5 same-turn prompt or markdown fallback (under `audit-only`, return `[SKIP]` without entering Phase 4).
 
 ## Phase 2: Execution (Context Isolation)
 
@@ -40,10 +40,10 @@ Run the `load-memory` skill to restore session context (read-only).
     2. **Standards Auditor** (a second, separate subagent — do not fold into the first; dispatch it with `auditor_model: small` per `references/auditor-model-tiers.md`): Input: changed-file list + the scoped diff command `git diff <base>...HEAD -- <changed paths>` (pass the command, not pasted diff), coding standards, `<skill-dir>/references/code-smell-baseline.md` (parent resolves `<skill-dir>` to an absolute path before dispatch), and the `info:` lines `floor_guard.py` printed in step 0 (it skips and drops per that reference). Guardrail: "Report findings only; no edits, commits, or pushes; return to main; scan slice diff only." Output: findings list (File · Smell/Rule · Hard breach | Judgment · One-line fix), plus `Dismissed` (cap 3): findings it considered and rejected, each `File · Rule · reason ≤ 8 words`.
 
 ### Clean Exit Rule
-If no spec issues (confidence ≥ 80) and no standards violations → in HITL, proceed directly to Phase 4: Unified Ship Verification Gate (`audit-only` stops after Phase 3). Output: `[PASS] Slice verified.` plus any `Dismissed` lines and any Watch items (§3 below); Watch items alone never stop the ship.
+If no spec issues (confidence ≥ 80), no standards violations (`Hard breach` = 0 and `Judgment call` = 0), **and** no Watch items (`60–79`) → skip Phase 3 and in HITL proceed directly to Phase 4: Unified Ship Verification Gate (`audit-only` stops after Phase 2/3 and returns `[PASS]`). Output: `[PASS] Slice verified.` plus any `Dismissed` lines. Whenever Watch (`60–79`) or Standards (`Hard breach` | `Judgment call`) is non-empty, route into Phase 3 **Lead Disposition** before Phase 4 (`audit-only` executes Phase 3 and stops before Phase 4).
 
-## Phase 3: Output
-If issues exist, output in three separate sections:
+## Phase 3: Output & Lead Disposition
+Runs in both HITL and `audit-only`; **strictly read-only on production code** (`3d` owns edits and commits; zero extra subagents). When Spec gaps ≥ 80, Standards findings, or Watch items exist, output the applicable sections below:
 
 ### 1. Spec / Business-Logic (Ship-Blocking)
 Map the slice's Acceptance Criteria (AC), plus the PRD/design requirements the auditor checked, directly to tests using semantic identifiers (test function name/identifier) rather than fragile source code line numbers:
@@ -68,7 +68,20 @@ Advisory findings (does not block shipping):
 `Dismissed` (omit when empty): one line each; HITL shows them at the ship halt; 3z's `audit-only` return carries them (listed, plus counts).
 
 ### 3. Watch (Non-blocking)
-The Spec auditor's 60-79 findings (omit when empty), numbered, one line each; an ambiguity the spec does not settle is one, marked as a user decision. Never a halt or a retry. The lead settles an item only on evidence from at most one targeted grep or read (a test or text that covers it → drop it); no further subagent. HITL shows what remains at the ship halt, then, if any remain, the line `Unsure about one? /0f-walk-me-through watch <n>`; 3z's `audit-only` return carries the items.
+The Spec auditor's 60-79 findings (omit when empty), numbered, one line each; an ambiguity the spec does not settle is one, marked as a user decision. Watch never causes a blocking halt or failure retry (in `3z`, corroborated `Fix now` Watch bugs may trigger at most one bounded pre-ship polish pass). HITL surfaces triaged Watch items via §4 inside Phase 4, keeping `Unsure about one? /0f-walk-me-through watch <n>` only for genuine user product ambiguities; `3z`'s `audit-only` return carries the triaged Watch items.
+
+### 4. Lead Disposition (Read-Only Triage)
+Whenever open Watch (`60–79`) or Standards (`Hard breach` | `Judgment call`) items exist, synthesize them before Phase 4 (in both HITL and `audit-only`):
+- **Scope & read budget:** Inspect **only** open Watch (`60–79`) and Standards (`Hard breach` | `Judgment call`) items — **never** inspect withheld `40–59` weak signals (`references/confidence-scale.md`). Spend `≤ 1` targeted read or grep per open item; zero extra subagents; zero edits to production code (`3d` owns code edits and commits).
+- **Strict Deferral Bar (bias to `Fix now`):**
+  - **`Fix now`:** Corroborated edge-case bug or race, in-diff Standards `Hard breach`, or self-contained small/medium local cleanup or missing test inside the slice boundary. Default for in-scope small/medium issues — never defer just to avoid a test rerun.
+  - **`Defer`:** Strictly reserved for work large/complex enough for its own standalone `/3b` slice (`Defer -> standalone`), legitimately owned by an already-planned sibling slice (`Defer -> sibling:BT-<n>`), or pre-existing outside the slice surface (`Defer -> post_merge`).
+  - **`Dismiss`:** Intentional per AC/ADR or verified false positive (mark genuine user product ambiguities for `/0f-walk-me-through watch <n>`).
+- **Output:** Emit a compact **Disposition Plan** table (surfaced inside Phase 4 in HITL; attached to `watch` / `standards` entries in `audit-only` JSON):
+
+| Item | Severity | Disposition | Target / Rationale |
+|---|---|---|---|
+| [item summary] | [Watch 60-79 / Hard breach / Judgment call] | [Fix now \| Defer \| Dismiss] | [target or concise evidence-backed reason] |
 
 ## Phase 4: Unified Ship Verification Gate
 Consolidate audit findings report, test proof summary, PR metadata, and shipping authorization into a single closing confirmation prompt:
@@ -81,12 +94,13 @@ Consolidate audit findings report, test proof summary, PR metadata, and shipping
 - **Post-Ship Status:** BT-<slice> -> status:done (closed), Epic -> in review
 ```
 
-- **Gate (`.agents/rules/output-mode.md` §5):** finish all audits, spec reviews, and test verifications first, then emit the visible `Unified Ship Verification Gate` card + same-turn prompt branched deterministically by audit verdict and findings:
-  - **Clean `[PASS]` or `[SKIP]` (0 Spec gaps, 0 Standards findings, 0 Watch items):** `["(Recommended) Confirm & Ship", "Defer (Stay Local)"]`.
-  - **Advisory `[PASS]` (0 Spec gaps ≥ 80; Watch 60–79 and/or Standards findings present):** `["(Recommended) Confirm & Ship", "Address Findings in 3d"]`.
+- **Gate (`.agents/rules/output-mode.md` §5):** finish all audits, Phase 3 Lead Disposition, and test verifications first, then emit the visible `Unified Ship Verification Gate` card (including the **Disposition Plan** table whenever non-empty, or the concise Phase 1 bypass reason on `[SKIP]`) + same-turn prompt branched deterministically by audit verdict and disposition:
+  - **Clean `[PASS]` or `[SKIP]` (0 Spec gaps, 0 Standards findings, 0 Watch items; `[SKIP]` must emit its bypass reason + card + §5 prompt):** `["(Recommended) Confirm & Ship", "Defer (Stay Local)"]`.
+  - **Advisory `[PASS]` — `0 Fix now` items (only `Dismiss` / `Defer`):** `["(Recommended) Confirm & Ship", "Address Findings in 3d"]`.
+  - **Advisory `[PASS]` — `≥ 1 Fix now` item:** `["(Recommended) Address Findings in 3d", "Dismiss All & Ship", "Defer (Stay Local)"]`.
   - **Blocking `[UNCOVERED]` (Spec gaps ≥ 80):** `["(Recommended) Revise in 3d", "Waive Gaps & Ship", "Abort"]` (`Waive Gaps & Ship` passes `--verdict WAIVED` to `pr_body.py build` in Phase 5).
-  - **Fallback (non-interactive hosts):** output card and the matching state-branched options in markdown and halt for user response.
-- **Decision Routing:** `Confirm & Ship` or `Waive Gaps & Ship` (`--verdict WAIVED`) → proceed to Phase 5: Isolated Ship Gate (single confirmation: no second halt in Phase 5). `Address Findings in 3d` or `Revise in 3d` → return to TDD loop in `3d` (no PR). `Defer (Stay Local)` or `Abort` → exit cleanly before Phase 5 (keep commits local, no push/PR).
+  - **Fallback (non-interactive hosts):** output card (with Disposition Plan or `[SKIP]` bypass reason) and the matching state-branched options in markdown and halt for user response.
+- **Decision Routing:** `Confirm & Ship` → proceed to Phase 5: Isolated Ship Gate (`--verdict PASS`, or `SKIP` on `[SKIP]`) and persist accepted `Defer` items (single confirmation: no second halt in Phase 5). `Dismiss All & Ship` → proceed to Phase 5 with `--verdict PASS`, overriding both `Fix now` and `Defer` rows to dismissed (skips deferral persistence). `Waive Gaps & Ship` (`--verdict WAIVED`) → proceed to Phase 5. `Address Findings in 3d` or `Revise in 3d` → return to TDD loop in `3d` (no PR). `Defer (Stay Local)` or `Abort` → exit cleanly before Phase 5 (keep commits local, no push/PR).
 
 ## Phase 5: Isolated Ship Gate
 
@@ -104,10 +118,13 @@ Consolidate audit findings report, test proof summary, PR metadata, and shipping
 4. **Release bump + push:** if `scripts/release.py` exists and the branch changes shipped content (`src/` artifacts), run `python scripts/release.py -y` at every ship and commit the result as `release: prepare v<x>` only if its output changed — CI's bump-guard fails the PR otherwise. The clean-tree guard guarantees no uncommitted slice code; commit nothing here except the release bump — never sweep unrelated `.memory/`/`docs/` drift in. (4a never creates the first commit; 3d owns commits.) Push the branch only when `gh` is connected (otherwise stay local with no PR) (AGENTS.md §4; say so in the step-11 line); local backend: also `python .agents/scripts/issues.py sync` (the tracker-branch push waits for step 9).
 5. **PR (one per ship unit):** none exists for the branch → `gh pr create` (when `gh` is connected (otherwise stay local with no PR)) as **draft** (`--draft`): the unit PR accumulates slices (of several epics for a release), un-mergeable until every epic in it completes (step 8 flips it ready). **Exception:** standalone issue → non-draft. PR exists → update its body; no duplicate PR per slice, no draft-state change here. Title: `<type>(vX.Y): release vX.Y` for a release unit, else `<type>(BT-<parentPadded>): <epic or issue name>`; never retitled. Body format, build flags, suite record, risk label and read-back: `references/pr-body-and-ship.md`. **Ordering invariant:** Step 5 (`gh pr create` / `gh pr edit`) MUST precede Step 7 (`set-status` + `close`) so PR-link events never overwrite terminal slice or epic status on Project V2 boards.
    - **Suite:** `python .agents/scripts/pr_body.py suite` (or `--allow-scoped` for intermediate draft accumulation); verified valid for current HEAD: 0 duplicate test runs. When `-m integration` tests are touched or in the ship gate for harness/shim slices, run/record `-m integration` alongside the suite check.
-   - **Build:** save PR's current body to `.tmp/4a-prior-body.md` (`gh pr view <n> --json body -q .body`; none yet → omit the flag), then run `python .agents/scripts/pr_body.py build --slice BT-<padded> --summary "<one line>" --verdict <PASS|WAIVED|SKIP> --audit-rounds <n> --prior-body-file .tmp/4a-prior-body.md [--base <base>] --parent BT-<parent> [--allow-scoped] [--deviation "<deviation line>"]... [--post-merge "noticed: <line>"]... [--manual-qa] --out .tmp/4a-pr-body-BT-<padded>.md` (pass `--base <base>` when stacked, i.e. `<base>` differs from `<default>`). Flags per `references/pr-body-and-ship.md`.
+   - **Build:** save PR's current body to `.tmp/4a-prior-body.md` (`gh pr view <n> --json body -q .body`; none yet → omit the flag), then run `python .agents/scripts/pr_body.py build --slice BT-<padded> --summary "<one line>" --verdict <PASS|WAIVED|SKIP> --audit-rounds <n> --prior-body-file .tmp/4a-prior-body.md [--base <base>] --parent BT-<parent> [--allow-scoped] [--deviation "<deviation line>"]... [--post-merge "noticed: <line>"]... [--manual-qa] --out .tmp/4a-pr-body-BT-<padded>.md` (pass `--base <base>` when stacked, i.e. `<base>` differs from `<default>`; pass each accepted `Defer -> post_merge` item via `--post-merge "noticed: <line>"`, skipping on `Dismiss All & Ship`). Flags per `references/pr-body-and-ship.md`.
    - **Body file:** pass `--body-file .tmp/4a-pr-body-BT-<padded>.md` on `gh pr create` / `gh pr edit`; once the call succeeds, delete `.tmp/4a-pr-body-BT-<padded>.md` and `.tmp/4a-prior-body.md` (ignore absent) on every outcome, including when staying local with no PR. Never commit them.
    - **Risk label, then closing-link read-back** (skipped with no PR): per the reference, after the call.
-6. **PR-link comment (bi-directional trace):** `gh issue comment <n> --body "Shipped in PR #<pr> — <pr-url>"`, where `<pr-url>` is the full `https://github.com/<owner>/<repo>/pull/<pr>` link. The terminal gate (step 9) accepts only a comment containing that `/pull/` URL (or, with no PR, `Shipped on <branch> @ <sha>`) — a bare `#<pr>` fails it — so posting exactly this is what makes the check pass. Its own step on purpose: folded into the status write below, it is the clause that drops. Skip the post when the issue already carries a comment with that URL (a `ship-only` re-run after a CI fix). Local backend: with a PR, the same text through `comment`; with no PR, `python .agents/scripts/issues.py comment <id> --body <shipped-comment>` (where `<shipped-comment>` is `"Shipped on <branch> @ $(git rev-parse HEAD)"`).
+6. **PR-link comment (bi-directional trace) & deferral persistence:** `gh issue comment <n> --body "Shipped in PR #<pr> — <pr-url>"`, where `<pr-url>` is the full `https://github.com/<owner>/<repo>/pull/<pr>` link. The terminal gate (step 9) accepts only a comment containing that `/pull/` URL (or, with no PR, `Shipped on <branch> @ <sha>`) — a bare `#<pr>` fails it — so posting exactly this is what makes the check pass. Its own step on purpose: folded into the status write below, it is the clause that drops. Skip the post when the issue already carries a comment with that URL (a `ship-only` re-run after a CI fix). Local backend: with a PR, the same text through `comment`; with no PR, `python .agents/scripts/issues.py comment <id> --body <shipped-comment>` (where `<shipped-comment>` is `"Shipped on <branch> @ $(git rev-parse HEAD)"`, appending any accepted `Defer -> post_merge` `noticed: <line>` notes to that comment and to the step-11 ship output).
+   - **Tracker-neutral deferral persistence** (skip on `Dismiss All & Ship` or when no accepted `Defer` items exist):
+     - `Defer -> sibling:BT-<m>`: post a 1-line handoff comment onto sibling `BT-<m>` via the `.agents/scripts/tracker.py` `comment` verb (`gh issue comment` on GitHub; `issues.py comment <id> --body <handoff>` on `tracker: local` — never raw `gh` on local; skip if already posted).
+     - `Defer -> post_merge`: on PR ships, recorded via `--post-merge "noticed: <line>"` in step 5 above; on no-PR ships, appended to the `Shipped on <branch>` local comment and step-11 ship output.
 7. **Ship-status:** move the slice to its shipped status (code complete + verified + pushed) with `.agents/scripts/tracker.py` (**Ordering invariant:** Step 7 MUST follow Step 5 so PR-link events never overwrite terminal status):
    - **Child slice:** `set_status` `done`, then `close` (`gh issue close <n> --reason completed`; skip if already closed). Never `not planned`: the board Action maps only completed closes to done.
    - **Standalone issue:** `set_status` `in review`; the merge closes it and sets `done`.
