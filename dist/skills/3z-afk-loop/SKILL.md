@@ -6,8 +6,8 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: AFK
-version: "1.11.3"
-timestamp: 2026-12-08
+version: "1.13.0"
+timestamp: 2026-12-21
 ---
 
 # AFK END-TO-END LOOP
@@ -18,6 +18,7 @@ timestamp: 2026-12-08
 - **Subagent isolation:** never run `/3d-implement-issue` and `/4a-verify-and-ship` in same context. Each is a fresh subagent that self-hydrates via `load-memory` (no `/0a`, see Step 2A).
 - **Workspace:** dispatch 3d/4a subagents with workspace `shared/inherit`, never a worktree — 3d's commits and the `.tmp/` plan and suite files must be visible to the next step, and a worktree lacks untracked deps (e.g. `node_modules`) and branches from the default branch.
 - **Depth:** 3z → 3d/4a subagent → at most one further level (AGENTS.md §8 Subagent nesting). Where the host has no subagents, run each step inline.
+- **Turn-phase (dual-model hosts):** finish Phase 1 in planning turn, then **exit plan mode before Phase 2** (`references/auditor-model-tiers.md`).
 - **AFK-only:** never autonomously execute non-`mode:AFK` slices.
 - **Ship:** push + open/update PR for fully-passed unit branches when `gh` is connected; never merge (AGENTS.md §4; one capped CI-fix round may follow the push).
 
@@ -41,7 +42,7 @@ _Done when:_ orchestrator context synced.
 3. **Group** slices by ship unit (`pr_body.py unit` per slice: Milestone, Parent and the parent's Milestone (`--parent-milestone`) from the queue read (the parent's: one `gh issue view <parent> --json milestone` per distinct parent; local: `get` each slice and parent), as 3d step 1; unit = its `unit` key; a `needs_milestone` slice stays queued, 3d halts it `[NO-RELEASE]` as `stuck` unless a branch is active); order by `(unit in queue order, dependency_order, slice_id)`. Blocker satisfaction comes from `python .agents/scripts/reconcile.py --edges blockers --ids <slices>`, never from status words.
 4. Detect `gh auth status` → set ship mode: `auto-PR` (connected) | `local-only`.
 5. **Decision log:** `.tmp/3z-loop.work.md`, append-only *within* a run (never delete or edit current-run rows): one line per decision `ts | phase | decision | why | evidence pointer | result`. At run start, prune entries older than 14 days (or keep only the newest 500 lines), then append a `start` row.
-6. Present ordered queue + count + ship mode; **halt for confirmation** before execution.
+6. Present ordered queue, count, ship mode, expected subagent fan-out (`~2–3/slice + retries`), and routing advisory (single/`size:large` slice → interactive `/3d` + `/4a`; multi-slice batch → Orchestrator/mid-tier session). **Halt for confirmation**; exit plan mode before Phase 2.
 _Done when:_ user authorized slice list and ship mode.
 
 ## Phase 2: Sequential Slice Loop
@@ -62,10 +63,10 @@ _Done when:_ subagent returns valid JSON and git status is clean. Then the Orche
 ### Step 2B: Verify (Subagent)
 1. **Dispatch** (`<parentId>` = the slice's Parent as `get` returns it, from the queue read else `get` the slice; `BT-012` or `BT-L-<nnn>-<slug>`):
    > "Run `/4a-verify-and-ship` gate **`audit-only`** (its Phase 0 self-hydrates via `load-memory` — no `/0a` prefix) with input issue ID `BT-<padded>` and design-doc path `docs/design/<parentId>-interface.md` (no PRD/design doc at that path (standalone slice) → omit the path).
-   > Keep the auditor independent (fresh context) and give it the lean packet per `<skill-dir>/references/audit-inputs.md` (parent resolves `<skill-dir>` to an absolute path for the auditor; inline diff, ACs, named tests; no broad re-reads). When this slice already has an earlier Step 2B return, also pass its `coverage_map`, its `gaps` (each with its stated `bar`) and the diff since the head that audit saw: the auditor applies that reference's frozen-gap delta rule. An attempt that skipped 2B left no audit; the first audit is a full one.
-   > Run the Standards auditor with `auditor_model: small` (`references/auditor-model-tiers.md`); the Spec auditor stays on the default. Return the tier as `std_tier` (`"small"` or `"default"`, never a vendor model ID).
+   > Fresh read-only context; pass lean packet per `<skill-dir>/references/audit-inputs.md` (parent resolves `<skill-dir>` to absolute path; inline diff, ACs, named tests; no broad re-reads). Run Phase 1 + Spec audit directly; spawn **only** Standards auditor (`auditor_model: small`, `references/auditor-model-tiers.md`) — max 2 subagents/pass (1 on `[SKIP]`), never a 3rd nested Spec subagent. Prior Step 2B exists → pass `coverage_map`, `gaps` (with `bar`), and diff since last audited head (delta rule); after Step 2C polish (`[PASS]`, `gaps` `[]`) → also pass targeted `Fix now` items to verify fixes + check regressions. (Attempt skipping 2B left no audit; first audit is full.)
+   > Execute `4a` Phase 3 **Lead Disposition** (Strict Deferral Bar); tag each `watch`, `standards.hard`, and `standards.judgment` entry `{item, severity, disposition, target, rationale}` (`disposition`: `Fix now`|`Defer`|`Dismiss`; `target`: `sibling:BT-<n>`|`post_merge`|`standalone`|`null`).
    > Produce coverage map only; do NOT edit code/tests, do NOT commit/push, do NOT run the `ship-only` gate.
-   > Return JSON: `{\"verdict\": \"[PASS]\" | \"[UNCOVERED]\" | \"[SKIP]\", \"coverage_map\": {}, \"docs_read\": [], \"needs_manual_qa\": false, \"counts\": {\"spec\": 0, \"std_hard\": 0, \"std_judg\": 0, \"watch\": 0}, \"gaps\": [], \"watch\": [], \"standards\": {\"hard\": [], \"judgment\": [], \"dismissed\": []}, \"phase1\": \"trigger:afk\", \"std_tier\": \"small\", \"input\": \"lean\"}` (`docs_read` = the reference docs opened to audit — issue/PRD, design doc, tests, impl; confidence ≥ 80; `counts.spec` = Spec gaps ≥ 80 this round; `gaps` = those gaps, `{ac, confidence, bar}` each, `bar` = the suggested fix that would close it; add `phase1` (`bypass` or `trigger:<name>`), `std_tier` (`small` or `default`), `input` per `references/pr-body-and-ship.md` § Audit findings only when known; omit, never empty)."
+   > Return JSON: `{\"verdict\": \"[PASS]\" | \"[UNCOVERED]\" | \"[SKIP]\", \"coverage_map\": {}, \"docs_read\": [], \"needs_manual_qa\": false, \"gaps\": [], \"watch\": [], \"standards\": {\"hard\": [], \"judgment\": [], \"dismissed\": []}}` (`docs_read` = the reference docs opened to audit — issue/PRD, design doc, tests, impl; confidence ≥ 80; `gaps` = Spec gaps ≥ 80 this round, `{ac, confidence, bar}` each, `bar` = the suggested fix that would close it; `watch`, `standards.hard`, and `standards.judgment` carry the Phase 3 Lead Disposition objects above)."
 
 _Done when:_ auditor returns valid JSON verdict.
 
@@ -74,10 +75,10 @@ Evaluate subagent response:
 - Implementer returned `stuck` (Step 2A) → no retry (needs a human design call): `set_status` the slice `blocked`, `comment` the reason and both options (`[STUCK] <reason> — options: 1) <a> 2) <b>`), log to `.tmp/3z-loop.work.md`, continue.
 - Floor guard failed (`[FLOOR]`, Step 2A) → not passing: same retry and `status:blocked` path as `[UNCOVERED]` below, the guard's findings as the gap report (comment the `[FLOOR]` rows when blocking). The retry fixes the code; a new `## Floor exceptions` row never counts.
 - `tests_added` non-empty and `red_confirmed` empty (Step 2A) → `[NO-RED]`: not passing, same retry and `status:blocked` path as `[UNCOVERED]` below; gap report: record the observed RED per micro-tdd (a characterization test names the wrong value it fails on).
-- Findings (every Step 2B return): keep per slice `spec_r1` = `counts.spec`, `watch_r1` = `counts.watch`, `std_hard_r1` = `counts.std_hard`, `std_judg_r1` = `counts.std_judg` from the first Step 2B audit (set once on round 1 and never overwritten on round 2+; absent when Step 2A skipped 2B on that attempt), `spec_final` = `counts.spec` of the latest, and the latest `std_hard`/`std_judg`, `watch`, `phase1`, `std_tier`, `input`, `coverage_map`, `gaps` and the audited head (Step 2B's delta input). Verdict `[SKIP]`: record only `phase1: bypass` (`counts` are template defaults, not findings). Standards findings never trigger a retry here; they are recorded only.
-- Verdict `[PASS]` or `[SKIP]` (cosmetic bypass) → mark slice `VERIFIED` (`VERIFIED-LOCAL` in `local-only`), log to `.tmp/3z-loop.work.md`, then advance:
+- Findings (every Step 2B return): retain `coverage_map`, `gaps`, `watch`, `standards`, `docs_read`, `needs_manual_qa`, and audited head (delta input). Cosmetic `Judgment call` never blocks or triggers polish.
+- Pre-ship polish (`polish_used = 0`, max `1`): `[PASS]` with `polish_used == 0`, `attempt < 3`, and `Fix now` Watch bug/race or in-diff `standards.hard` → `polish_used = 1`, `attempt += 1`, route only those `Fix now` items to Step 2A → Step 2B before Step 3A (polish regression `[FLOOR]`/`[NO-RED]`/`[UNCOVERED]` uses normal `attempt ≤ 3` rules).
+- Verdict `[PASS]` or `[SKIP]` (incl. `[PASS]` at `polish_used == 1` or `attempt == 3`; **never** `status:blocked` on advisory/Watch) → `VERIFIED` (`VERIFIED-LOCAL` in `local-only`), log `.tmp/3z-loop.work.md`, advance:
   - **Deviations:** read `## Deviations` now from `plan_path` (before `4a` ship deletes it; empty/`none` → none).
-  - **Local-only telemetry (`tracker: local` + `VERIFIED-LOCAL`, skips Step 3A):** write `.tmp/4a-audit-BT-<padded>.json` (slice telemetry dict, or `{"phase1": "bypass"}` on `[SKIP]`), run `python .agents/scripts/issues.py comment <id> --body <shipped-comment> --audit-file .tmp/4a-audit-BT-<padded>.json` (`<shipped-comment>` = `"Shipped on <branch> @ $(git rev-parse HEAD)"`), then delete `.tmp/4a-audit-BT-<padded>.json`.
 - Verdict `[UNCOVERED]` with confidence ≥ 80 → `attempt += 1`: if `≤ 3` → Step 2A with coverage map; if `> 3` → `set_status` the slice `blocked`, `comment` the `[UNCOVERED]` rows, log to `.tmp/3z-loop.work.md`, continue.
 _Loop done when (exhaustive):_ every queued slice reached a terminal state (`VERIFIED`, `VERIFIED-LOCAL`, `SKIP-DEP`, or `status:blocked`).
 
@@ -86,9 +87,9 @@ _Loop done when (exhaustive):_ every queued slice reached a terminal state (`VER
 ### Step 3A: Ship Pass (Orchestrator; auto-PR mode only)
 For each ship unit whose queued slices are all `VERIFIED`:
 1. **Branch checkout:** Run `git checkout <branch>` (the `branch` from the unit's slices' Step 2A JSON).
-2. **Execute Ship (once per slice):** For **each** `VERIFIED` slice in the unit, run `/4a-verify-and-ship` gate **`ship-only`** passing that slice's `BT-<padded>`: branch-safety + design-drift gate, push, open/update unit PR, ship-status the slice (child `done` + closed; standalone `in review`), comment PR link on its issue (or, under `tracker: local` with no PR, `4a` Phase 5 step 6 passes `--audit-file .tmp/4a-audit-BT-<padded>.json` on its local `comment` call).
+2. **Execute Ship (once per slice):** For **each** `VERIFIED` slice in the unit, run `/4a-verify-and-ship` gate **`ship-only`** passing that slice's `BT-<padded>`: branch-safety + design-drift gate, push, open/update unit PR, ship-status the slice (child `done` + closed; standalone `in review`), comment PR link on its issue (or, under `tracker: local` with no PR, `4a` Phase 5 step 6 posts the local `comment`).
    - The `ship-only` gate is single-slice — its Epic Check flips each epic `status:in review` when that epic's last slice is shipped and the PR ready when every epic in it is complete, so every VERIFIED slice must get its own Phase-5 pass.
-   - Pass each dispatch the slice's audit result; `ship-only` never audited, so it cannot derive it: `verdict` → `--verdict` (`[PASS]`→PASS, `[SKIP]`→SKIP), the number of Step 2B audits the slice got (not the attempt count: an attempt that skipped 2B adds none, nor does a `[SKIP]` return) → `--audit-rounds`, `needs_manual_qa` → `--manual-qa` (a `post_merge` item in the PR body), and the audit file `.tmp/4a-audit-BT-<padded>.json` (`--audit-file`) = only `{spec_r1, spec_final, watch_r1, std_hard_r1, std_judg_r1, std_hard, std_judg, watch: <count>, phase1, std_tier, input}` (counts; never the `standards`/`watch` lists).
+   - Pass each dispatch the slice's audit result; `ship-only` never audited, so it cannot derive it: `verdict` → `--verdict` (`[PASS]`→PASS, `[SKIP]`→SKIP), the number of Step 2B audits the slice got (not the attempt count: an attempt that skipped 2B adds none, nor does a `[SKIP]` return) → `--audit-rounds`, `needs_manual_qa` → `--manual-qa` (a `post_merge` item in the PR body), accepted `Defer -> post_merge` items (`--post-merge "noticed: <line>"`), and accepted `Defer -> sibling:BT-<m>` handoff comments (`4a` Phase 5 step 6 posts them via `.agents/scripts/tracker.py` `comment` so PR bodies and sibling issues are updated before Phase 4).
    - Any `ship-only` halt (`[UNCOMMITTED]`, `[FLOOR]`, `[DRAFT-RULE]`, `[GH-UNAVAILABLE]`, `[CI-RED]`, terminal-gate failure, Feature Acceptance Audit gaps, branch-safety, design drift) → flag `[BLOCKED-ship] <the halt message>`, continue the frontier; slice stays local, except `[CI-RED]`: slice pushed, unit PR held draft.
    - **CI gate** (last `ship-only` of a unit, never per intermediate slice; `ship-only` runs it at 4a Phase 5 step 8 after the Feature Acceptance Audit, so the dispatch never orders it; `references/ci-gate.md`):
      - `ship-only` returns `[CI-FIX]` + `log_tail`, commits nothing.
@@ -110,10 +111,14 @@ Read `.tmp/3z-loop.work.md` and output summary per ship unit:
 - PR # (or `local`).
 - Status (`VERIFIED`/`VERIFIED-LOCAL`/`BLOCKED`/`SKIP-DEP` — list each `[SKIP-DEP]` slice with the blocker it waits on and "re-run /3z after BT-<blocker> ships (same-unit) or merges (cross-unit)").
 - Commit shas, test/cosmetic `[SKIP]`, coverage maps, conflict flags.
-- Per slice audit findings: Spec gaps round 1 / final, Standards hard / judgment counts, `phase1`, `input`, and each slice's non-blocking Watch items (`watch`: the lines from the last `audit-only` return, never a retry) so the user can read them.
+- Per slice audit findings: final `coverage_map`, open `gaps`, advisory `standards`, and each slice's triaged Watch items (`watch`: the Phase 3 Lead Disposition entries from the last `audit-only` return — non-blocking; capped at 1 pre-ship polish pass) so the user can read them.
 - **The reference docs each slice read (`docs_read` — PRD/design/etc.) so the user can confirm the right artifacts were used (and spot a skipped frozen design doc).**
 - **Each slice's plan deviations (recorded at Step 2C; `none` when none, `n/a` for `status:blocked`/stuck slices, which never reach it) next to `docs_read`.**
 - Manual-test checklist for slices with `needs_manual_qa` set to true.
+- **Unit Disposition Proposal & Pre-`0b` Gate:** Mark Step 3A-shipped `Defer -> post_merge`/`sibling` as persisted; list unshipped/`local-only` deferrals as pending ship (`Dismiss` never halts). If unaddressed actionable items remain (post-polish `Fix now`, `Defer -> standalone`, user-decision Watch), emit **Unit Disposition Proposal** (`Slice | Item | Disposition | Target / Rationale`) + `.agents/rules/output-mode.md` §5 prompt (or fallback) before Phase 5:
+  - `0` `Fix now`: `["(Recommended) Accept & Close Session (0b)", "Mint /3b Follow-ups", "Keep Open for 3d Polish"]`.
+  - `≥ 1` `Fix now`: `["(Recommended) Keep Open for 3d Polish", "Mint /3b Follow-ups", "Accept & Close Session (0b)"]`.
+  - None remaining → skip halt silently → Phase 5.
 
 **Manual QA Gating:** `needs_manual_qa` is advisory; verified by human before merge, does not block push/PR ship.
 _Done when:_ final report displayed.

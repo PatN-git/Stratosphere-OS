@@ -6,8 +6,8 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: HITL
-version: "1.6.1"
-timestamp: 2026-11-17
+version: "1.7.0"
+timestamp: 2026-12-21
 ---
 
 # Codebase Health Audit
@@ -64,7 +64,7 @@ Read the `wip` set (`.agents/scripts/tracker.py`). Skip directories where module
 
 ## Phase 2: Scan Execution
 
-Invoke 4 orthogonal quiet subagents in parallel with zero-bleed context isolation. Parent resolves all inputs and passes explicitly — subagents never sweep the repo.
+Invoke 4 orthogonal quiet subagents in parallel with zero-bleed context isolation. Parent resolves all inputs and passes explicitly — subagents never sweep the repo. On dual-model (planner/executor) hosts, complete Phase 1 scope resolution in the planning turn, then **transition to the execution turn before spawning the 4 parallel scanners** (`references/auditor-model-tiers.md`) so `inherit` clones the execution model rather than 4 simultaneous frontier-planner scans.
 
 **Input to each subagent:**
 - Explicit file list for assigned scan targets
@@ -77,12 +77,12 @@ Invoke 4 orthogonal quiet subagents in parallel with zero-bleed context isolatio
 
 **Scan matrix:** `<skill-dir>/references/health-audit-scan-matrix.md` (parent resolves `<skill-dir>` to an absolute path before dispatch)
 
-| Subagent | Passes |
-|:---|:---|
-| **Security Auditor** | Security & Secrets (A1), Dependency Health (A2) |
-| **Reliability Auditor** | Reliability / Error Handling (B1), Correctness / Test Coverage (B2) |
-| **Maintainability Auditor** | Maintainability / Duplication + Dead Code (C1), Performance Anti-Patterns (C2) |
-| **Architecture Auditor** | Architecture Law & Boundaries (D1 negative invariants `Never:`, `[LAW]`, `Avoid:`, domain leaks) |
+| Subagent | Passes | Model tier |
+|:---|:---|:---|
+| **Security Auditor** | Security & Secrets (A1), Dependency Health (A2) | `default` (`inherit`) |
+| **Reliability Auditor** | Reliability / Error Handling (B1), Correctness / Test Coverage (B2) | `default` (`inherit`) |
+| **Maintainability Auditor** | Maintainability / Duplication + Dead Code (C1), Performance Anti-Patterns (C2) | `auditor_model: small` (`references/auditor-model-tiers.md`) |
+| **Architecture Auditor** | Architecture Law & Boundaries (D1 negative invariants `Never:`, `[LAW]`, `Avoid:`, domain leaks) | `default` (`inherit`) |
 
 Each subagent reads its assigned sections from the scan matrix and returns findings as: `file, line(s), category, description, confidence (60–100), suggested fix`, plus a status per pass: `ran`, `inconclusive: <why>` (its command failed) or `n/a` (no input to scan). A2 also returns `cves_high_plus`, B2 `skipped_tests`.
 

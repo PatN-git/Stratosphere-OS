@@ -2,6 +2,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -102,6 +103,24 @@ def test_delivery_cli_status_and_switch(tmp_path):
     r_status = subprocess.run([sys.executable, str(delivery_script), "--status"], cwd=str(tmp_path), capture_output=True, text=True, env=env)
     assert r_status.returncode == 0
     assert "plugin" in r_status.stdout
+    assert f"Plugin Skills Dir: {SCAFFOLD_SCRIPT.parents[2]}" in r_status.stdout
+
+    # Test --status when no scaffolder / plugin dir can be located
+    iso_home = tmp_path / "empty_home"
+    iso_home.mkdir()
+    env_missing = {k: v for k, v in os.environ.items()
+                   if k not in ("STRATOSPHERE_SCAFFOLD_SCRIPT", "STRATOSPHERE_PLUGIN_SKILLS")}
+    env_missing["HOME"] = str(iso_home)
+    env_missing["USERPROFILE"] = str(iso_home)
+    iso_proj = iso_home / "proj"
+    iso_proj.mkdir()
+    shutil.copytree(tmp_path / ".agents", iso_proj / ".agents")
+    r_missing = subprocess.run(
+        [sys.executable, str(iso_proj / ".agents" / "scripts" / "delivery.py"), "--status"],
+        cwd=str(iso_proj), capture_output=True, text=True, env=env_missing,
+    )
+    assert r_missing.returncode == 0
+    assert "Plugin Skills Dir: not found" in r_missing.stdout
 
     # Test --restore-skills
     r_restore = subprocess.run([sys.executable, str(delivery_script), "--restore-skills"], cwd=str(tmp_path), capture_output=True, text=True, env=env)

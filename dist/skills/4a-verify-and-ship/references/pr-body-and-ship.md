@@ -1,6 +1,6 @@
 ---
 description: PR body format, `pr_body.py` build flags and verdicts, suite record, risk label and closing-link read-back for 4a Phase 5 step 5.
-version: "1.3.1"
+version: "1.3.2"
 timestamp: 2026-12-08
 ---
 
@@ -21,7 +21,6 @@ test: {cmd: "<cmd>", observed: "<observed summary line>", at: <sha>}
 risk: [<tags>]              # from references/merge-risk-paths.md; [none] if no rule fires
 post_merge: ["<manual step>"]   # [] if none; manual-QA items go here
 deviations: ["<decision not in issue/design>"]   # from the 3d plan's ## Deviations; [] if no plan file
-audit: {"BT-<padded>": {...}}   # optional: auditor findings per slice (see Audit findings); absent when none recorded
 refs: [<only IDs that constrained the change>]
 ```
 ## Notes                     <- optional; bug fixes: root cause only
@@ -34,22 +33,7 @@ refs: [<only IDs that constrained the change>]
 - **Parent flags:** `--parent` = the shipped slice's parent (joins `features:`; omit when standalone). `--close BT-<n>` (repeatable) = an epic this PR completes: adds `Closes #<n>.` after the slice lines (when `tracker: local`, adds no `Closes` lines as GitHub cannot close local issues; local issues close post-merge via `issues.py merged --close`). `--close-parent` = alias for `--close <--parent>`.
 - **Optional flags:** `--manual-qa` (`needs_manual_qa` true: 3z Step 3A dispatch, or a manual-only AC the Phase 2 table marks `[NONE]`), `--post-merge "<step>"` (also `noticed: <line>` per the 3d plan's `Noticed, not touched`; `none` → omit), `--deviation "<decision>"` (one per line of the 3d plan's `## Deviations`; `none` → omit), `--ref <ID>`.
 
-## Audit findings
-Purpose: data for tuning the 4a audit itself (yield, cost per audit, audit frequency; epic BT-201). Recorded only; no gate reads it.
-`audit:` is a top-level JSON line keyed by slice id, spelled as its slice row spells it. The slice row never changes: an in-row field would make an older `pr_body.py` (a vendored copy) fail the row and revert it to `PENDING`; older readers ignore the new line. Every field is omitted when unknown, never `0`:
-- `spec_r1` / `spec_final`: Spec gaps ≥ 80 confidence in the first and the last audit round.
-- `std_hard_r1` / `std_hard`, `std_judg_r1` / `std_judg`: Standards Hard breach and Judgment findings in the first and the last audit round (`Dismissed` not counted).
-- `watch_r1` / `watch`: Spec findings scored 60-79 that remain after the lead's check (4a Phase 3 §3) in the first and the last audit round; non-blocking, never a retry.
-- `phase1`: the Phase 1 decision, strictly `bypass` or `trigger:<name>` matching `^trigger:[a-z0-9:_-]+$` (e.g. `security`, `auth`, `billing`, `math`, `prd8`, `size`, `afk` — never `audit-only`, `PASS|FAIL`, or vendor names); a bypassed slice records only this field.
-- `std_tier`: the canonical `auditor_model` tier (`small` or `default`) the Standards auditor was dispatched with, absent when unset; never a vendor model ID (such as `flash`, `sonnet`, or `skip`).
-- `input`: `lean` when the Spec auditor got the inline packet (diff, ACs, named tests, deviations), `full` when it read full files.
-
-- **CLI & rebuilds:** Pass `--audit-file <F>` (`--audit-json '<json>'` works, but PowerShell strips inner quotes). Replaces the shipped slice's entry; rebuilds without it keep prior entries verbatim (`--prior-body-file`).
-- **HITL:** Store in `.tmp/4a-audit-BT-<padded>.json` (written at Phase 1, rewritten after each audit; `spec_r1`, `watch_r1`, `std_hard_r1`, and `std_judg_r1` are write-once on round 1 so they survive Phase 4 re-audits).
-- **AFK:** `audit-only` returns 3z Step 2B JSON; `3z` takes `*_r1` from attempt 1's first `audit-only` return and final counts from the last, passing them to `ship-only` to write `.tmp/4a-audit-BT-<padded>.json`.
-- **Local no-PR ships (`tracker: local`):** Pass `--audit-file .tmp/4a-audit-BT-<padded>.json` to `issues.py comment` with `Shipped on <branch> @ <sha>` before `.tmp/` cleanup (`4a` Phase 5 step 6; `3z` `local-only` `VERIFIED-LOCAL`). Appends `<!-- stratos:audit <compact-json> -->`, read back by `issues.py get`.
-
-Tokens are measured offline, not logged. Keep entries compact: release PRs carry 13+ rows.
+Legacy `audit:` lines in prior PR bodies (`--prior-body-file`) are safely ignored on rebuild.
 
 ## Suite
 `python .agents/scripts/pr_body.py suite` prints the reusable result: HEAD matches (or only release commits since) **and** the tree is clean outside `.memory/`, `docs/`, `.tmp/`. None → run the suite once through `python .agents/scripts/test_gate.py record --suite BT-<padded> -- <cmd>` (it writes `.tmp/3d-suite-BT-<padded>.json`; the `3d-` prefix stays so 3d and 4a share the file). Never delete these files. `build` reads it.

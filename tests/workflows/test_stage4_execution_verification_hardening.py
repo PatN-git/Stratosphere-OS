@@ -83,11 +83,22 @@ def test_2c_reconcile_specs_streamlining():
     assert "exception" in text.lower(), "2c must use exception-based review for semantic conflicts"
 
 
+def test_0d_github_citations_branch_preflight_and_d1_completion():
+    text = read_src("workflows/0d-nightly-consolidation.md")
+    assert "Branch Preflight" in text
+    assert "git rev-parse --abbrev-ref HEAD" in text
+    assert text.index("Branch Preflight") < text.index("## Phase 1:")
+    assert "gh issue list --state all --limit 500 --json number,body" in text
+    assert "issues.py list --all" in text
+    d1_line = next(l for l in text.splitlines() if "**Commit rule (D1):**" in l)
+    assert "Decline All" in d1_line and "accepted · deferred" in d1_line
+
+
 def test_stage4_frontmatter_version_bumps():
     for rel_path, expected_v in [
-        ("workflows/3d-implement-issue.md", "2.10.1"),
-        ("workflows/4a-verify-and-ship.md", "1.14.1"),
-        ("workflows/0d-nightly-consolidation.md", "1.9.0"),
+        ("workflows/3d-implement-issue.md", "2.11.0"),
+        ("workflows/4a-verify-and-ship.md", "1.16.0"),
+        ("workflows/0d-nightly-consolidation.md", "1.10.0"),
         ("workflows/2c-reconcile-specs.md", "1.5.0"),
     ]:
         content = read_src(rel_path)

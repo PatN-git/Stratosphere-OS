@@ -109,12 +109,16 @@ def cmd_status(project_root: Path):
     version = data.get("installed_plugin_version", "unknown")
     plugin_id = data.get("plugin_id", "none")
 
+    scaffolder = locate_scaffolder(project_root)
+    plugin_skills_dir = str(scaffolder.parents[2]) if scaffolder else "not found"
+
     print(f"StratosphereOS Delivery Status:")
     print(f"  Project Root:     {project_root}")
     print(f"  Skill Delivery:   {mode}")
     print(f"  Plugin ID:        {plugin_id}")
     print(f"  Installed Version:{version}")
     print(f"  Lockfile:         {lock_file}")
+    print(f"  Plugin Skills Dir: {plugin_skills_dir}")
     return 0
 
 

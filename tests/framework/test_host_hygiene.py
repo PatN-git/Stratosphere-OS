@@ -139,7 +139,40 @@ def test_auditor_model_tiers_documents_antigravity_model_enum():
         assert val in text
     assert "invoke_subagent" in text
     assert "Model" in text
-    assert 'version: "1.1.0"' in text
+    assert 'version: "1.2.0"' in text
+
+
+def test_dual_model_turn_phase_and_audit_only_cap_contracts():
+    tiers = read("src/references/auditor-model-tiers.md")
+    assert "Dual-model hosts" in tiers
+    assert "calling turn's" in tiers
+    assert "do not inherit" in tiers
+
+    w3d = read("src/workflows/3d-implement-issue.md")
+    assert "exit plan mode before Phase 1" in w3d
+    assert "execution model" in w3d
+    assert "Keep Phases 1–3 inline" in w3d
+
+    w4a = read("src/workflows/4a-verify-and-ship.md")
+    assert "audit-only` subagent" in w4a
+    assert "never a 3rd nested Spec subagent" in w4a
+    assert "execution turn" in w4a and "Feature Acceptance Audit" in w4a
+
+    w3z = read("src/workflows/3z-afk-loop.md")
+    assert "exit plan mode before Phase 2" in w3z
+    assert "expected subagent fan-out" in w3z
+    assert "size:large" in w3z and "Orchestrator/mid-tier" in w3z
+    assert "never a 3rd nested Spec subagent" in w3z
+
+    w4c = read("src/workflows/4c-codebase-health-audit.md")
+    assert "transition to the execution turn before spawning the 4 parallel scanners" in w4c
+    assert "**Maintainability Auditor**" in w4c and "auditor_model: small" in w4c
+    assert (REPO_ROOT / "dist" / "skills" / "4c-codebase-health-audit" / "references" / "auditor-model-tiers.md").is_file()
+
+    w1c = read("src/workflows/1c-concept-map.md")
+    assert "transition to the execution turn before dispatching `mode:AFK` research subagents" in w1c
+    assert "**RAT Audit:** Invoke a subagent on `default` (`inherit`)" in w1c
+    assert (REPO_ROOT / "dist" / "skills" / "1c-concept-map" / "references" / "auditor-model-tiers.md").is_file()
 
 
 
@@ -201,4 +234,20 @@ def test_authoring_guides_prescribe_skill_dir_and_skills_dir_citations():
         assert "`plugin`" in text and "`in-repo`" in text, f"{rel} must document plugin vs in-repo delivery"
 
     assert "code-simplifier" in playbook and "on disk" in playbook
+
+
+def test_constitution_pointers_support_plugin_and_in_repo_skills():
+    for name in ("GEMINI.md", "CLAUDE.md"):
+        src_text = read(f"src/constitution/{name}")
+        root_text = read(name)
+        assert src_text == root_text, f"{name} drifted from src/constitution/{name}"
+        assert "Check active skills (plugin bundle or .agents/skills/) for domain-specific playbooks" in src_text
+        assert "Check .agents/skills for" not in src_text
+
+
+def test_0b_and_0d_cite_skill_dir_environment_fix_ladder():
+    for rel in ("src/workflows/0b-stop-session.md", "src/workflows/0d-nightly-consolidation.md"):
+        text = read(rel)
+        assert "<skill-dir>/references/environment-fix-ladder.md" in text
+        assert not re.search(r"(?<!<skill-dir>/)references/environment-fix-ladder\.md", text)
 

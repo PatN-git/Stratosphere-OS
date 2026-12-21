@@ -34,6 +34,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -45,6 +46,12 @@ MAX_SHOWN = 8  # failing calls listed per session in text mode (--json has all)
 CLAUDE_TARGET_KEYS = ('command', 'file_path', 'path', 'notebook_path', 'pattern', 'url')
 AGY_SCOPE_KEYS = ('Cwd', 'AbsolutePath', 'TargetFile', 'Path')
 AGY_TARGET_KEYS = ('CommandLine', 'TargetFile', 'AbsolutePath', 'Path')
+AGY_RANGE_KEYS = ('StartLine', 'EndLine', 'offset', 'limit')
+MUTATING_TOOLS = frozenset({
+    'edit_file', 'write_file', 'replace_file_content', 'multi_replace_file_content',
+    'write_to_file', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit',
+})
+READ_TOOLS = frozenset({'read_file', 'view_file', 'Read'})
 NAME_RE = re.compile(r'^[\w.:\-]{1,60}$')
 MASKS = ((re.compile(r'\beyJ[\w-]+\.[\w-]+\.[\w-]+'), '***'),
          (re.compile(r'(?i)\bbearer\s+\S+'), 'Bearer ***'),
@@ -111,17 +118,38 @@ def records(path):
         yield None
 
 
+def _read_span(args):
+    """Extract (start, end) tuple for line-range/offset reads, else (None, None)."""
+    if isinstance(args, dict):
+        if 'StartLine' in args or 'EndLine' in args:
+            return (unquote(args.get('StartLine')), unquote(args.get('EndLine')))
+        if 'offset' in args or 'limit' in args:
+            return (unquote(args.get('offset')), unquote(args.get('limit')))
+    return (None, None)
+
+
+def _norm_path(path):
+    return os.path.normcase(os.path.normpath(path)) if path else ''
+
+
 class Session:
     def __init__(self, sid, sub=False):
         self.id, self.sub, self.start, self.calls, self.errors, self.repeats = sid, sub, None, 0, 0, 0
         self.failing, self.seen, self.called = [], False, set()
 
-    def call(self, tool, target, live):
-        """Count one tool call; a (tool, target) already called in this session is a repeat (no target: cannot tell)."""
-        key = (tool, target)
+    def call(self, tool, target, live, span=(None, None)):
+        """Count one tool call; exclude mutating edits/writes from repeats, key reads by range,
+        and invalidate seen-read keys for a target path when mutated."""
         if live:
             self.calls += 1
-            self.repeats += bool(target) and key in self.called
+        if tool in MUTATING_TOOLS:
+            if target:
+                norm = _norm_path(target)
+                self.called = {k for k in self.called if not (k[0] in READ_TOOLS and _norm_path(k[1]) == norm)}
+            return
+        key = (tool, target, span[0], span[1]) if tool in READ_TOOLS else (tool, target)
+        if live and target and key in self.called:
+            self.repeats += 1
         self.called.add(key)
 
     def touch(self, ts):
@@ -164,8 +192,11 @@ def scan_claude(path, since):
                     bad = True
                 elif iid not in seen:
                     seen.add(iid)
-                    pending[iid] = (tool_name(name), first_str(item.get('input'), CLAUDE_TARGET_KEYS))
-                    s.call(*pending[iid], live)
+                    inp = item.get('input')
+                    t_name = tool_name(name)
+                    target = first_str(inp, CLAUDE_TARGET_KEYS)
+                    pending[iid] = (t_name, target)
+                    s.call(t_name, target, live, _read_span(inp) if t_name in READ_TOOLS else (None, None))
             elif kind == 'tool_result' and item.get('is_error') is True and live:
                 s.fail(*pending.get(item.get('tool_use_id'), ('?', '')))
         skipped += bad
@@ -213,16 +244,19 @@ def scan_agy(path, since, root):
                 except ValueError:
                     a = None
             a = a if isinstance(a, dict) else {}
-            argv.append((tool_name(c.get('name')), {k: unquote(a[k]) for k in AGY_SCOPE_KEYS + AGY_TARGET_KEYS if k in a}))
+            argv.append((tool_name(c.get('name')),
+                         {k: unquote(a[k]) for k in AGY_SCOPE_KEYS + AGY_TARGET_KEYS + AGY_RANGE_KEYS if k in a}))
         before, pending = pending, argv
         mine = mine or any(under(a.get(k), root) for _, a in argv for k in AGY_SCOPE_KEYS)
         for name, a in argv:
-            s.call(name, first_str(a, AGY_TARGET_KEYS), live)
+            s.call(name, first_str(a, AGY_TARGET_KEYS), live, _read_span(a) if name in READ_TOOLS else (None, None))
         if not live:
             continue
         s.touch(ts)
         status = rec.get('status')
         if (isinstance(status, str) and status.upper() in ('ERROR', 'INVALID')) or rec.get('error'):
+            if not argv and rec.get('type') in ('ERROR_MESSAGE', 'PLANNER_RESPONSE'):
+                continue
             s.errors += 1
             if not argv and rec.get('type') == 'GENERIC':
                 argv = before
@@ -284,6 +318,42 @@ def render(report):
     return "\n".join(lines)
 
 
+def warn_stale_watermark(project, local_since):
+    """Best-effort check whether default branch holds a newer .last-run.json than working tree."""
+    try:
+        def _git(*args):
+            r = subprocess.run(['git', '-C', str(project), *args],
+                               capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=5)
+            return r.stdout.strip() if r.returncode == 0 else None
+
+        remote_head = _git('symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD')
+        if remote_head:
+            local_name = remote_head.split('/', 1)[1] if '/' in remote_head else remote_head
+            refs = [local_name, remote_head]
+        else:
+            refs = ['main', 'master', 'origin/main', 'origin/master']
+
+        best_ref, best_ts = None, None
+        for ref in refs:
+            raw = _git('show', f'{ref}:{nightly_state.STATE.as_posix()}')
+            if not raw:
+                continue
+            try:
+                data = json.loads(raw)
+            except ValueError:
+                continue
+            ts = parse_ts(data.get('last_run')) if isinstance(data, dict) else None
+            if ts and (best_ts is None or ts > best_ts):
+                best_ref, best_ts = ref, ts
+
+        if best_ts and (local_since is None or best_ts > local_since):
+            local_desc = fmt(local_since) if local_since else 'missing'
+            print(f"[STALE-WATERMARK] {best_ref}:{nightly_state.STATE.as_posix()} has newer last_run "
+                  f"({fmt(best_ts)}) than working tree ({local_desc})", file=sys.stderr)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Read-only per-session tool-call and failure scan (0d Phase 1).")
     ap.add_argument('--since', help="ISO 8601 watermark (default: last_run in --state, else 24 hours ago)")
@@ -302,8 +372,10 @@ def main(argv=None):
             ap.error(f"--since is not an ISO 8601 timestamp: {args.since}")
     else:
         state = Path(args.state) if args.state else project / nightly_state.STATE
-        since = parse_ts(nightly_state.load(state)['last_run']) or \
-            datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=24)
+        local_ts = parse_ts(nightly_state.load(state)['last_run'])
+        if not args.state:
+            warn_stale_watermark(project, local_ts)
+        since = local_ts or datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=24)
 
     root = os.path.normcase(os.path.normpath(str(project)))
     cfiles = claude_files(Path(args.claude_root), claude_slug(project))
