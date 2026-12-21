@@ -6,7 +6,7 @@ timestamp: 2026-12-21
 
 # Auditor model tiers
 
-Only the Standards auditor (`4a`/`3z`) and the Maintainability auditor (`4c`) are tiered to `small`; the Spec, Security, Reliability, Architecture, and RAT auditors run on the default model. A tier is a name, never a model ID (host-neutral). No host model setting, or no mapping below → default model, silently. Record the tier used for `4a`/`3z` Standards as `std_tier` (`references/pr-body-and-ship.md` § Audit findings); none → omit.
+Only the Standards auditor (`4a`/`3z`) and the Maintainability auditor (`4c`) are tiered to `small`; the Spec, Security, Reliability, Architecture, and RAT auditors run on the default model. A tier is a name, never a model ID (host-neutral). No host model setting, or no mapping below → default model, silently.
 
 | Host | `small` | default (no tier) |
 |---|---|---|

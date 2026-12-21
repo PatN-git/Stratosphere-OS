@@ -6,8 +6,8 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: HITL
-version: "1.11.0"
-timestamp: 2026-11-18
+version: "1.11.1"
+timestamp: 2026-12-14
 ---
 
 # STOP SESSION
@@ -30,7 +30,7 @@ Leave next session with context to resume immediately. Ensure new entries are ta
     - Set `Last Sync` (today), unless the merge sync was skipped (`gh` unavailable): then leave it unchanged and note the skip in `Repo notes`; set or clear `Blocker` and `Repo notes`.
     - Remove this session's line from `Sessions` when its slice left `in progress`; prune the other lines whose issue is not in the `wip` read (`.agents/scripts/tracker.py`) or whose date is older than 14 days.
     - Old-format STATUS (single-task fields or dated history instead of `Sessions`): propose the trimmed new-format file once and write it on confirmation.
-3. **Friction gate & Diff-Based Verification:** run steps 3–4 only if this session hit friction: a failed approach, a costly wrong assumption, a defect fixed, or a reviewer/audit catch. Else skip silently. Run `git diff` and inspect actual code diffs to verify candidate lessons against real code modifications rather than model recall. For each defect fixed, ask "what would have prevented it?". Route every candidate per `references/environment-fix-ladder.md`.
+3. **Friction gate & Diff-Based Verification:** run steps 3–4 only if this session hit friction: a failed approach, a costly wrong assumption, a defect fixed, or a reviewer/audit catch. Else skip silently. Run `git diff` and inspect actual code diffs to verify candidate lessons against real code modifications rather than model recall. For each defect fixed, ask "what would have prevented it?". Route every candidate per `<skill-dir>/references/environment-fix-ladder.md`.
 4. If a candidate reaches the LEARNINGS rung and is a durable lesson:
    - **Durability gate:** *Would this still be true after the work that prompted it ships?* If no (a current defect, a pending fix, in-flight state) → record it in the issue (the resume note) or `STATUS.md` `Repo notes`, not `LEARNINGS.md`.
    - Propose entry (next `[[L-xxx]]`, default tag `[ASSUMED]`, `Source: BT-xxx`, negative constraints if any); write to `.memory/LEARNINGS.md` only on user confirmation. Never self-write.
