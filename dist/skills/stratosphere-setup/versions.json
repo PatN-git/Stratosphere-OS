@@ -356,7 +356,7 @@
       "version": "1.0.2"
     },
     "skills/3z-afk-loop/SKILL.md": {
-      "sha256": "5785d2fca1c11971fac15a03945b8749b39c4b1fd446d2cc806873f1cd66f9ff",
+      "sha256": "e8ffad3457183dbd907ad01eb11931000cd11825746e29774c4ef3354f615897",
       "timestamp": "2026-12-21",
       "version": "1.13.0"
     },
@@ -376,7 +376,7 @@
       "version": "1.0.2"
     },
     "skills/4a-verify-and-ship/SKILL.md": {
-      "sha256": "a3e6769e81e3608431ace4fc9584e71c242f6185a7d964b78d68b904979b98e8",
+      "sha256": "51eda81866aff0655df16c499a87dda264ac3e95169f810058caac0063e50708",
       "timestamp": "2026-12-21",
       "version": "1.16.0"
     },
