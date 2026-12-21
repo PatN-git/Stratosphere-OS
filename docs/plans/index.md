@@ -44,6 +44,7 @@
 * [[stratos-4-1-1-hygiene-plan|StratOS 4.1.1 Hygiene — frontmatter drift, dry-run wording, update-skill gap, bump guard]] - Sized plan for the F1–F5 observations from the 4.1 follow-ups: fix the drifted docs, lint for recurrence, correct misleading wording, and harden the bump guard.
 * [[stratos-4-1-followups-plan|StratOS 4.1 Follow-ups — reconcile.py gh shape, plan frontmatter, local cleanup]] - Fix reconcile.py's crash on real gh output, make the test shim mirror real gh, and clear the loose ends found while updating this dev project to 4.1.0.
 * [[subagent-dispatch-efficiency-plan|Subagent Dispatch Efficiency Plan]]
+* [[subagent-model-routing-optimization-plan|Plan: Subagent Model Routing & Dual-Model Orchestrator Optimization (3d, 4a, 3z)]] - Surgical, host-neutral plan updating auditor-model-tiers.md, 3d-implement-issue.md, 4a-verify-and-ship.md, and 3z-afk-loop.md based on empirical dual-model inherit probes.
 * [[terminal-sync-invariant-plan|Terminal Sync Invariant Plan]]
 * [[test-wait-1-cleantechhub-vitest-env|Test Wait Plan 1 - CleanTechHub Vitest Environment]]
 * [[test-wait-2-stratos-dev-setup|Test Wait Plan 2 - StratOS Dev Setup]]

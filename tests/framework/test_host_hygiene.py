@@ -139,7 +139,30 @@ def test_auditor_model_tiers_documents_antigravity_model_enum():
         assert val in text
     assert "invoke_subagent" in text
     assert "Model" in text
-    assert 'version: "1.1.0"' in text
+    assert 'version: "1.2.0"' in text
+
+
+def test_dual_model_turn_phase_and_audit_only_cap_contracts():
+    tiers = (REPO_ROOT / "src" / "references" / "auditor-model-tiers.md").read_text(encoding="utf-8")
+    assert "Dual-model hosts" in tiers
+    assert "calling turn's" in tiers
+    assert "do not inherit" in tiers
+
+    w3d = (REPO_ROOT / "src" / "workflows" / "3d-implement-issue.md").read_text(encoding="utf-8")
+    assert "exit plan mode before Phase 1" in w3d
+    assert "single-model without native plan mode" in w3d
+    assert "Keep Phases 1–3 inline" in w3d
+
+    w4a = (REPO_ROOT / "src" / "workflows" / "4a-verify-and-ship.md").read_text(encoding="utf-8")
+    assert "audit-only` subagent" in w4a
+    assert "never a 3rd nested Spec subagent" in w4a
+    assert "execution turn" in w4a and "Feature Acceptance Audit" in w4a
+
+    w3z = (REPO_ROOT / "src" / "workflows" / "3z-afk-loop.md").read_text(encoding="utf-8")
+    assert "transition to the execution turn before dispatching Phase 2" in w3z
+    assert "expected subagent fan-out" in w3z
+    assert "size:large" in w3z and "Orchestrator-capable hosts" in w3z
+    assert "never a 3rd nested Spec subagent" in w3z
 
 
 

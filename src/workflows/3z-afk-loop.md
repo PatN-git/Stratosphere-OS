@@ -6,8 +6,8 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: AFK
-version: "1.11.3"
-timestamp: 2026-12-08
+version: "1.12.0"
+timestamp: 2026-12-21
 ---
 
 # AFK END-TO-END LOOP
@@ -18,6 +18,7 @@ timestamp: 2026-12-08
 - **Subagent isolation:** never run `/3d-implement-issue` and `/4a-verify-and-ship` in same context. Each is a fresh subagent that self-hydrates via `load-memory` (no `/0a`, see Step 2A).
 - **Workspace:** dispatch 3d/4a subagents with workspace `shared/inherit`, never a worktree — 3d's commits and the `.tmp/` plan and suite files must be visible to the next step, and a worktree lacks untracked deps (e.g. `node_modules`) and branches from the default branch.
 - **Depth:** 3z → 3d/4a subagent → at most one further level (AGENTS.md §8 Subagent nesting). Where the host has no subagents, run each step inline.
+- **Turn-phase discipline (dual-model hosts):** `inherit` clones the calling turn's single model (`references/auditor-model-tiers.md`) — subagents never inherit dual-model planner/executor mode. Complete Phase 1 (intake, preflight, HITL confirmation) in the planning turn, then **transition to the execution turn before dispatching Phase 2 subagents** so `3d` implementers run on the execution model rather than cloning the frontier planner.
 - **AFK-only:** never autonomously execute non-`mode:AFK` slices.
 - **Ship:** push + open/update PR for fully-passed unit branches when `gh` is connected; never merge (AGENTS.md §4; one capped CI-fix round may follow the push).
 
@@ -41,7 +42,7 @@ _Done when:_ orchestrator context synced.
 3. **Group** slices by ship unit (`pr_body.py unit` per slice: Milestone, Parent and the parent's Milestone (`--parent-milestone`) from the queue read (the parent's: one `gh issue view <parent> --json milestone` per distinct parent; local: `get` each slice and parent), as 3d step 1; unit = its `unit` key; a `needs_milestone` slice stays queued, 3d halts it `[NO-RELEASE]` as `stuck` unless a branch is active); order by `(unit in queue order, dependency_order, slice_id)`. Blocker satisfaction comes from `python .agents/scripts/reconcile.py --edges blockers --ids <slices>`, never from status words.
 4. Detect `gh auth status` → set ship mode: `auto-PR` (connected) | `local-only`.
 5. **Decision log:** `.tmp/3z-loop.work.md`, append-only *within* a run (never delete or edit current-run rows): one line per decision `ts | phase | decision | why | evidence pointer | result`. At run start, prune entries older than 14 days (or keep only the newest 500 lines), then append a `start` row.
-6. Present ordered queue + count + ship mode; **halt for confirmation** before execution.
+6. Present ordered queue + count + ship mode + expected subagent fan-out (`~2–3 subagents/slice + retries`, each cloning the calling turn's model — subagents do not inherit dual-model planner/executor mode). Include routing advisory: on Orchestrator-capable hosts, prefer interactive `/3d-implement-issue` → `/4a-verify-and-ship` directly for a single slice or `size:large` slice, and run multi-slice `/3z` batches from an Orchestrator or mid-tier execution session rather than a direct frontier-only model. **Halt for confirmation** before execution; after confirmation on dual-model hosts, transition to the execution turn before Phase 2.
 _Done when:_ user authorized slice list and ship mode.
 
 ## Phase 2: Sequential Slice Loop
@@ -62,8 +63,8 @@ _Done when:_ subagent returns valid JSON and git status is clean. Then the Orche
 ### Step 2B: Verify (Subagent)
 1. **Dispatch** (`<parentId>` = the slice's Parent as `get` returns it, from the queue read else `get` the slice; `BT-012` or `BT-L-<nnn>-<slug>`):
    > "Run `/4a-verify-and-ship` gate **`audit-only`** (its Phase 0 self-hydrates via `load-memory` — no `/0a` prefix) with input issue ID `BT-<padded>` and design-doc path `docs/design/<parentId>-interface.md` (no PRD/design doc at that path (standalone slice) → omit the path).
-   > Keep the auditor independent (fresh context) and give it the lean packet per `<skill-dir>/references/audit-inputs.md` (parent resolves `<skill-dir>` to an absolute path for the auditor; inline diff, ACs, named tests; no broad re-reads). When this slice already has an earlier Step 2B return, also pass its `coverage_map`, its `gaps` (each with its stated `bar`) and the diff since the head that audit saw: the auditor applies that reference's frozen-gap delta rule. An attempt that skipped 2B left no audit; the first audit is a full one.
-   > Run the Standards auditor with `auditor_model: small` (`references/auditor-model-tiers.md`); the Spec auditor stays on the default. Return the tier as `std_tier` (`"small"` or `"default"`, never a vendor model ID).
+   > Keep the auditor independent (fresh context) and give it the lean packet per `<skill-dir>/references/audit-inputs.md` (parent resolves `<skill-dir>` to an absolute path for the auditor; inline diff, ACs, named tests; no broad re-reads). Because this `audit-only` subagent is already fresh and read-only (zero `3d` edit taint), run Phase 1 and the Spec auditor directly in its own isolated context and spawn **only** the separate Standards auditor subagent (`auditor_model: small`, `references/auditor-model-tiers.md`) — at most 2 subagents total per verify pass (1 on Phase 1 `[SKIP]`), never a 3rd nested Spec subagent. When this slice already has an earlier Step 2B return, also pass its `coverage_map`, its `gaps` (each with its stated `bar`) and the diff since the head that audit saw: the auditor applies that reference's frozen-gap delta rule. An attempt that skipped 2B left no audit; the first audit is a full one.
+   > Return the Standards auditor tier as `std_tier` (`"small"` or `"default"`, never a vendor model ID).
    > Produce coverage map only; do NOT edit code/tests, do NOT commit/push, do NOT run the `ship-only` gate.
    > Return JSON: `{\"verdict\": \"[PASS]\" | \"[UNCOVERED]\" | \"[SKIP]\", \"coverage_map\": {}, \"docs_read\": [], \"needs_manual_qa\": false, \"counts\": {\"spec\": 0, \"std_hard\": 0, \"std_judg\": 0, \"watch\": 0}, \"gaps\": [], \"watch\": [], \"standards\": {\"hard\": [], \"judgment\": [], \"dismissed\": []}, \"phase1\": \"trigger:afk\", \"std_tier\": \"small\", \"input\": \"lean\"}` (`docs_read` = the reference docs opened to audit — issue/PRD, design doc, tests, impl; confidence ≥ 80; `counts.spec` = Spec gaps ≥ 80 this round; `gaps` = those gaps, `{ac, confidence, bar}` each, `bar` = the suggested fix that would close it; add `phase1` (`bypass` or `trigger:<name>`), `std_tier` (`small` or `default`), `input` per `references/pr-body-and-ship.md` § Audit findings only when known; omit, never empty)."
 

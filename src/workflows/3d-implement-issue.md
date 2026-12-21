@@ -6,8 +6,8 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: HITL
-version: "2.10.1"
-timestamp: 2026-11-18
+version: "2.11.0"
+timestamp: 2026-12-21
 ---
 
 # Implement issue
@@ -38,8 +38,8 @@ Apply strictly to backend logic, database operations, hooks, and state functions
 
 ## Phase 0.5: Plan
 Plan every slice before coding; small slices get a short plan. **Skip only** a pure cosmetic slice (micro-tdd Fast-Track B scope; no plan file is written). Persist the plan to `.tmp/3d-plan-BT-<padded>.md` (scratch; 4a deletes it after ship). A retry updates the existing plan, keeping `## Deviations`.
-- **HITL:** use the host's native planning mode where one exists (e.g. Antigravity `/plan`, Claude Code plan mode). Any approval prompt is the host's own; add no extra review halt.
-- **AFK** (dispatched by 3z): no approval.
+- **HITL:** use the host's native planning mode where one exists (e.g. Antigravity `/plan`, Claude Code plan mode). On dual-model (planner/executor) hosts, finish `.tmp/3d-plan-BT-<padded>.md`, cross-cutting touchpoints, memory IDs, and the mechanical plan check in the planning turn, then **exit plan mode before Phase 1** so the host's execution model owns Phases 1–3 (`micro-tdd`, refactors, commits, completion gate) without burning frontier turns. Any approval prompt is the host's own; add no extra review halt.
+- **AFK** (dispatched by 3z): no approval; subagents run single-model without native plan mode, so write `.tmp/3d-plan-BT-<padded>.md`, run the mechanical plan check, and proceed directly into Phase 1. Keep Phases 1–3 inline (no subagent spawns inside `3d`).
 - **Required sections:** (1) files `[NEW]`/`[MODIFY]`, one-line intent each; (2) seams to test; (3) AC → planned test path; (4) existing tests at risk and how each stays green; (5) cross-cutting touchpoints (state/URL hydration, mocks/fixtures, env stubs needed for CI parity); (6) applicable memory IDs (`[[L/A/DR/G-xxx]]`); (7) open decisions; (8) `Noticed, not touched`: issues seen outside the slice, one line each, never fixed here, `none` if empty.
 - **Mechanical plan check (agent-run):** derive the repo's test-file naming pattern(s) from `git ls-files`; no test files yet (greenfield) → skip the pattern match and say so. Every AC needs a planned test path matching one, or an explicit `[UNCOVERED] <AC>: <reason>` plan row (one line: manual-only or design blocker; Phase 3 surfaces it), and every planned test path must match one. Any other miss → fix the plan before Phase 1.
 
