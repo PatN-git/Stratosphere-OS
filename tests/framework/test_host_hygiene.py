@@ -150,7 +150,7 @@ def test_dual_model_turn_phase_and_audit_only_cap_contracts():
 
     w3d = read("src/workflows/3d-implement-issue.md")
     assert "exit plan mode before Phase 1" in w3d
-    assert "single-model without native plan mode" in w3d
+    assert "execution model" in w3d
     assert "Keep Phases 1–3 inline" in w3d
 
     w4a = read("src/workflows/4a-verify-and-ship.md")
@@ -159,9 +159,9 @@ def test_dual_model_turn_phase_and_audit_only_cap_contracts():
     assert "execution turn" in w4a and "Feature Acceptance Audit" in w4a
 
     w3z = read("src/workflows/3z-afk-loop.md")
-    assert "transition to the execution turn before dispatching Phase 2" in w3z
+    assert "exit plan mode before Phase 2" in w3z
     assert "expected subagent fan-out" in w3z
-    assert "size:large" in w3z and "Orchestrator-capable hosts" in w3z
+    assert "size:large" in w3z and "Orchestrator/mid-tier" in w3z
     assert "never a 3rd nested Spec subagent" in w3z
 
     w4c = read("src/workflows/4c-codebase-health-audit.md")

@@ -16,7 +16,7 @@ timestamp: 2026-12-14
 Do not modify files without user approval, except the report, `.last-run.json` (only through `nightly_state.py`), rebuilt indices, and the `## Decisions` line of an earlier report (that line only).
 
 ## Branch Preflight
-Run `git rev-parse --abbrev-ref HEAD`. If not on the default branch (`main`/`master`), halt before scanning transcripts or writing reports/state and prompt the user to switch to the default branch (or explicitly confirm a read-only/feature-branch run without mutating tracked state).
+Run `git rev-parse --abbrev-ref HEAD`. Off default branch (`main`/`master`) → halt before Phase 1; prompt user to switch or confirm read-only feature-branch run.
 
 ## Phase 1: Review Sessions
 1. Run `python .agents/scripts/nightly_scan.py`; its header `since` is the delta start. Run `python .agents/scripts/nightly_state.py slugs` (names of earlier findings only; read no prior report text in Phase 1).

@@ -106,7 +106,7 @@
       "version": "1.1.0"
     },
     "skills/0d-nightly-consolidation/SKILL.md": {
-      "sha256": "aeafa10fa432551f4c31f1ecc42650cf75b5fa0873aa7c289c971f45ec9db6a1",
+      "sha256": "11b520a1b771f3d08bd6e75e4cc5a78a2631bda66473b1f2ae6ff3364b1a601c",
       "timestamp": "2026-12-14",
       "version": "1.10.0"
     },
@@ -186,7 +186,7 @@
       "version": "1.6.0"
     },
     "skills/1c-concept-map/references/auditor-model-tiers.md": {
-      "sha256": "ce81610be04bbfa55b4527e0bbddf5807976ddc10ccdc644b3cb250b7d8248da",
+      "sha256": "44e8ac3b149f451269fa8b55748dbeac9833de5635e41e1791f5250c3ae904c9",
       "timestamp": "2026-12-21",
       "version": "1.2.0"
     },
@@ -336,7 +336,7 @@
       "version": "2.1.0"
     },
     "skills/3d-implement-issue/SKILL.md": {
-      "sha256": "62e40410116d153c850c5f7881e251484e4dbfca5eaaa0ee59e7e1ad018b48df",
+      "sha256": "cd10fd64af8abf767ea1aafddccf90835f8a3f7802554a57d84125aa18949e79",
       "timestamp": "2026-12-21",
       "version": "2.11.0"
     },
@@ -356,7 +356,7 @@
       "version": "1.0.2"
     },
     "skills/3z-afk-loop/SKILL.md": {
-      "sha256": "e8ffad3457183dbd907ad01eb11931000cd11825746e29774c4ef3354f615897",
+      "sha256": "4e011c1e950968c7442f7503202f9789e3589782b63ec0218cb2b3b7fbe42392",
       "timestamp": "2026-12-21",
       "version": "1.13.0"
     },
@@ -366,7 +366,7 @@
       "version": "1.1.1"
     },
     "skills/3z-afk-loop/references/auditor-model-tiers.md": {
-      "sha256": "ce81610be04bbfa55b4527e0bbddf5807976ddc10ccdc644b3cb250b7d8248da",
+      "sha256": "44e8ac3b149f451269fa8b55748dbeac9833de5635e41e1791f5250c3ae904c9",
       "timestamp": "2026-12-21",
       "version": "1.2.0"
     },
@@ -376,7 +376,7 @@
       "version": "1.0.2"
     },
     "skills/4a-verify-and-ship/SKILL.md": {
-      "sha256": "51eda81866aff0655df16c499a87dda264ac3e95169f810058caac0063e50708",
+      "sha256": "2f22da331c40607231427bbe70188177bb0dfb0b9113189805024aacca538afb",
       "timestamp": "2026-12-21",
       "version": "1.16.0"
     },
@@ -391,7 +391,7 @@
       "version": "1.0.1"
     },
     "skills/4a-verify-and-ship/references/auditor-model-tiers.md": {
-      "sha256": "ce81610be04bbfa55b4527e0bbddf5807976ddc10ccdc644b3cb250b7d8248da",
+      "sha256": "44e8ac3b149f451269fa8b55748dbeac9833de5635e41e1791f5250c3ae904c9",
       "timestamp": "2026-12-21",
       "version": "1.2.0"
     },
@@ -491,7 +491,7 @@
       "version": "1.0.1"
     },
     "skills/4c-codebase-health-audit/references/auditor-model-tiers.md": {
-      "sha256": "ce81610be04bbfa55b4527e0bbddf5807976ddc10ccdc644b3cb250b7d8248da",
+      "sha256": "44e8ac3b149f451269fa8b55748dbeac9833de5635e41e1791f5250c3ae904c9",
       "timestamp": "2026-12-21",
       "version": "1.2.0"
     },

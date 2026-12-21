@@ -15,8 +15,7 @@ Only the Standards auditor (`4a`/`3z`) and the Maintainability auditor (`4c`) ar
 | Codex | a custom agent file (`.codex/agents/<name>.toml`) with `model = "gpt-6-luna"` and `model_reasoning_effort = "high"`; an account without that model keeps the default | omit `model` |
 
 ## Dual-model hosts & `inherit`
+- `inherit` clones the **calling turn's** single model (planner turn → planner; execution turn → executor); subagents do not inherit dual-model mode. Exit plan mode before dispatching execution/fan-out subagents.
+- Keep binary `small` vs. `default` (`inherit`) tiers — portable aliases (`flash`, `pro`) shift across releases; never hardcode vendor model IDs.
 
-- **Calling-turn cloning:** On planner/executor (Orchestrator) hosts, `inherit` clones the **calling turn's** single model — subagents do not inherit the dual-model planner/executor split. Dispatching `inherit` from a planning turn clones the frontier planner model; dispatching from an execution turn clones the execution model.
-- **Shifting portable aliases:** Host tier aliases (`flash`, `pro`) map to host-chosen models that shift across releases (`pro` does not guarantee the frontier planner model). Workflows therefore stay on the binary `small` vs. `default` (`inherit`) contract, never hardcode vendor model IDs, and rely on turn-phase boundaries (plan in the planning turn, execute/dispatch in the execution turn) plus session model selection rather than adding tier matrices or upward bumps.
-
-Provenance: each host's docs, read 2026-10-20; dual-model `inherit` and Antigravity alias behavior empirically verified 2026-12-21 via live read-only probes (`transcript.jsonl`; `inherit` cloned planner vs. executor turn with `exit_plan_mode: no`, and `pro` did not resolve to the planner model); re-verify when a host changes. Codex: agent-file `model` beats the `[agents]` default beats the parent's; `gpt-6-luna` is the documented lower-cost option for lighter subagent work, start at `high` effort; model names depend on account and CLI version.
+Provenance: host docs 2026-10-20; Antigravity `inherit`/alias probes 2026-12-21 (re-verify on host change). Codex: agent-file `model` > `[agents]` default > parent; `gpt-6-luna` at `high` effort depends on account/CLI.

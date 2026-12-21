@@ -181,7 +181,7 @@ def test_bt308_lead_disposition_and_3z_bounded_polish_contracts():
     for token in ("Fix now", "Defer", "Dismiss", "Defer -> sibling:BT-<n>", "Defer -> post_merge", "Defer -> standalone"):
         assert token in phase3, f"4a Phase 3 Lead Disposition missing {token!r}"
     assert "Disposition Plan" in phase3
-    assert "User product ambiguities" in phase3 and "not** dismissed" in phase3
+    assert "User ambiguities" in phase3 and "never dismissed" in phase3
 
     # 4a Phase 4 branches Advisory [PASS] on 0 vs >= 1 Fix now, and Dismiss All & Ship routing
     phase4 = w4a.split("## Phase 4:", 1)[1].split("## Phase 5:", 1)[0]
@@ -201,12 +201,12 @@ def test_bt308_lead_disposition_and_3z_bounded_polish_contracts():
     step2b = w3z.split("### Step 2B:", 1)[1].split("### Step 2C:", 1)[0]
     assert "Lead Disposition" in step2b
     assert "{item, severity, disposition, target, rationale}" in step2b
-    assert "verifies those fixes and checks" in step2b
+    assert "verify fixes + check regressions" in step2b
 
     step2c = w3z.split("### Step 2C:", 1)[1].split("## Phase 3:", 1)[0]
     assert "polish_used = 0" in step2c and "polish_used = 1" in step2c
     assert "attempt < 3" in step2c and "attempt += 1" in step2c
-    assert "never** mark a `[PASS]` slice `status:blocked`" in step2c
+    assert "never** `status:blocked`" in step2c
 
     step3a = w3z.split("### Step 3A:", 1)[1].split("### Step 3B:", 1)[0]
     assert '--post-merge "noticed: <line>"' in step3a and "Defer -> sibling:BT-<m>" in step3a
@@ -214,8 +214,8 @@ def test_bt308_lead_disposition_and_3z_bounded_polish_contracts():
     # 3z Phase 4 pre-0b Unit Disposition Proposal excludes Dismissed items from halting
     w3z_phase4 = w3z.split("## Phase 4:", 1)[1].split("## Phase 5:", 1)[0]
     assert "Unit Disposition Proposal" in w3z_phase4
-    assert "`Dismiss`ed items never trigger this halt" in w3z_phase4
-    assert "shipped by Step 3A" in w3z_phase4 and "pending ship" in w3z_phase4
+    assert "`Dismiss` never halts" in w3z_phase4
+    assert "Step 3A-shipped" in w3z_phase4 and "pending ship" in w3z_phase4
     assert '["(Recommended) Accept & Close Session (0b)", "Mint /3b Follow-ups", "Keep Open for 3d Polish"]' in w3z_phase4
     assert '["(Recommended) Keep Open for 3d Polish", "Mint /3b Follow-ups", "Accept & Close Session (0b)"]' in w3z_phase4
 
