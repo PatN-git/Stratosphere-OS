@@ -164,6 +164,16 @@ def test_dual_model_turn_phase_and_audit_only_cap_contracts():
     assert "size:large" in w3z and "Orchestrator-capable hosts" in w3z
     assert "never a 3rd nested Spec subagent" in w3z
 
+    w4c = (REPO_ROOT / "src" / "workflows" / "4c-codebase-health-audit.md").read_text(encoding="utf-8")
+    assert "transition to the execution turn before spawning the 4 parallel scanners" in w4c
+    assert "**Maintainability Auditor**" in w4c and "auditor_model: small" in w4c
+    assert (REPO_ROOT / "dist" / "skills" / "4c-codebase-health-audit" / "references" / "auditor-model-tiers.md").is_file()
+
+    w1c = (REPO_ROOT / "src" / "workflows" / "1c-concept-map.md").read_text(encoding="utf-8")
+    assert "transition to the execution turn before dispatching `mode:AFK` research subagents" in w1c
+    assert "**RAT Audit:** Invoke a subagent on `default` (`inherit`)" in w1c
+    assert (REPO_ROOT / "dist" / "skills" / "1c-concept-map" / "references" / "auditor-model-tiers.md").is_file()
+
 
 
 

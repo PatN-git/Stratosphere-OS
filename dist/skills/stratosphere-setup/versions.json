@@ -181,9 +181,14 @@
       "version": "1.0.1"
     },
     "skills/1c-concept-map/SKILL.md": {
-      "sha256": "49571eb6cff09d6fe223b6395565743a3ffbb9cdb2139b714d3296b79fcec285",
-      "timestamp": "2026-11-09",
-      "version": "1.5.0"
+      "sha256": "d448762822898e4b0f5478e638a1fb45d35cbd380a630730779ceb70ddb736e2",
+      "timestamp": "2026-12-21",
+      "version": "1.6.0"
+    },
+    "skills/1c-concept-map/references/auditor-model-tiers.md": {
+      "sha256": "0903ac77fd693eb95b4b292de4a26f0df317f22ddc2c52d1f99228b9abdea826",
+      "timestamp": "2026-12-21",
+      "version": "1.2.0"
     },
     "skills/1c-concept-map/references/concept-map-operations.md": {
       "sha256": "56e03cc5522e1938b68a150582b448595c5eef8f209ad43006f3b7a1928fed8a",
@@ -209,6 +214,16 @@
       "sha256": "4ba70f4952bc93815149e6ffd9e0f1aa78ba7960ce83c5e731cc67e105fd087e",
       "timestamp": "2026-10-27",
       "version": "1.0.0"
+    },
+    "skills/1c-concept-map/references/merge-risk-paths.md": {
+      "sha256": "d9806b7302c9048399acf3a5e327b604ecd7f0e48b6e5c3c7de1cb9f265c55e6",
+      "timestamp": "2026-10-05",
+      "version": "1.0.0"
+    },
+    "skills/1c-concept-map/references/pr-body-and-ship.md": {
+      "sha256": "a9f6e869cac4a70257b671f138f6f8c426afa92d32cc5c188f151f4e7813a2c9",
+      "timestamp": "2026-12-08",
+      "version": "1.3.1"
     },
     "skills/2a-write-prd/SKILL.md": {
       "sha256": "81616f1e9553e3502c1c2a827e8d594324009ef036c4e066bb511c1f1af23918",
@@ -361,7 +376,7 @@
       "version": "1.1.0"
     },
     "skills/3z-afk-loop/references/auditor-model-tiers.md": {
-      "sha256": "20dd9bae918b6d0ad3be46215d8913e62c2531d800f590b5e4ae985368de026e",
+      "sha256": "0903ac77fd693eb95b4b292de4a26f0df317f22ddc2c52d1f99228b9abdea826",
       "timestamp": "2026-12-21",
       "version": "1.2.0"
     },
@@ -396,7 +411,7 @@
       "version": "1.0.1"
     },
     "skills/4a-verify-and-ship/references/auditor-model-tiers.md": {
-      "sha256": "20dd9bae918b6d0ad3be46215d8913e62c2531d800f590b5e4ae985368de026e",
+      "sha256": "0903ac77fd693eb95b4b292de4a26f0df317f22ddc2c52d1f99228b9abdea826",
       "timestamp": "2026-12-21",
       "version": "1.2.0"
     },
@@ -486,14 +501,19 @@
       "version": "1.1.0"
     },
     "skills/4c-codebase-health-audit/SKILL.md": {
-      "sha256": "2a213b546ee81b353e7a0a9f4ec35602d5d497e2f266aaeb19072a05bcb1065e",
-      "timestamp": "2026-11-17",
-      "version": "1.6.1"
+      "sha256": "72e448bf9ecf6ea38f259d5579c44bb3f2aa5a2589f3c7be57bb72b87bd619a7",
+      "timestamp": "2026-12-21",
+      "version": "1.7.0"
     },
     "skills/4c-codebase-health-audit/references/audit-to-slices.md": {
       "sha256": "b0f00d75d8330b4add8a012bf640e4b49c738a6cd214de02b5e674feb467c730",
       "timestamp": "2026-09-24",
       "version": "1.0.1"
+    },
+    "skills/4c-codebase-health-audit/references/auditor-model-tiers.md": {
+      "sha256": "0903ac77fd693eb95b4b292de4a26f0df317f22ddc2c52d1f99228b9abdea826",
+      "timestamp": "2026-12-21",
+      "version": "1.2.0"
     },
     "skills/4c-codebase-health-audit/references/confidence-scale.md": {
       "sha256": "27fac984867cf7fe175322d808f117fea0675e04c9dfd292d814495695c1c113",
@@ -519,6 +539,16 @@
       "sha256": "65dd7b662b2f373fc3a15c278ab82363b3a74f7848f8ffa0db604ce64656f371",
       "timestamp": "2026-11-09",
       "version": "1.1.0"
+    },
+    "skills/4c-codebase-health-audit/references/merge-risk-paths.md": {
+      "sha256": "d9806b7302c9048399acf3a5e327b604ecd7f0e48b6e5c3c7de1cb9f265c55e6",
+      "timestamp": "2026-10-05",
+      "version": "1.0.0"
+    },
+    "skills/4c-codebase-health-audit/references/pr-body-and-ship.md": {
+      "sha256": "a9f6e869cac4a70257b671f138f6f8c426afa92d32cc5c188f151f4e7813a2c9",
+      "timestamp": "2026-12-08",
+      "version": "1.3.1"
     },
     "skills/concept-brainstorm/SKILL.md": {
       "sha256": "b255b0f5934001b6cb04f9ed8e7f41a09c94eb4635948fec9e92f87bdf744aa9",

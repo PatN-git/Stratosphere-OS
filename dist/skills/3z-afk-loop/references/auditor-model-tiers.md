@@ -1,12 +1,12 @@
 ---
-description: Host-neutral auditor_model tiers and how each host maps a tier to its subagent model setting; used by 4a Phase 2 and 3z Step 2B for the Standards auditor.
+description: Host-neutral auditor_model tiers and dual-model inherit turn-phase guidance; used by 4a Phase 2 and 3z Step 2B (Standards auditor), 4c Phase 2 (Maintainability auditor), and turn-phase routing in 1c, 3d, 3z, 4a, and 4c.
 version: "1.2.0"
 timestamp: 2026-12-21
 ---
 
 # Auditor model tiers
 
-Only the Standards auditor is tiered; the Spec auditor runs on the default model. A tier is a name, never a model ID (host-neutral). No host model setting, or no mapping below → default model, silently. Record the tier used as `std_tier` (`references/pr-body-and-ship.md` § Audit findings); none → omit.
+Only the Standards auditor (`4a`/`3z`) and the Maintainability auditor (`4c`) are tiered to `small`; the Spec, Security, Reliability, Architecture, and RAT auditors run on the default model. A tier is a name, never a model ID (host-neutral). No host model setting, or no mapping below → default model, silently. Record the tier used for `4a`/`3z` Standards as `std_tier` (`references/pr-body-and-ship.md` § Audit findings); none → omit.
 
 | Host | `small` | default (no tier) |
 |---|---|---|
