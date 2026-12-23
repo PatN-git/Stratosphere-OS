@@ -14,7 +14,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC = REPO_ROOT / "src"
-PIN = "0.4.0"
+PIN = "0.5.0"
 
 
 def test_bt135_design_md_pin_tracks_upstream():

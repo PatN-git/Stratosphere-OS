@@ -31,9 +31,9 @@
       "version": "1.0.2"
     },
     "assets/templates/memory/DESIGN_RULES.md": {
-      "sha256": "e04817532f80a5470c338ba2b6a2bf38432edea5c9aad7198ee5547350315219",
-      "timestamp": "2026-09-29",
-      "version": "1.0.8"
+      "sha256": "33de75290a8e719b6757949c88f3eebd2f7d5d3df3e15c9f3ebc142143e59f73",
+      "timestamp": "2026-12-23",
+      "version": "1.0.9"
     },
     "assets/templates/memory/GLOSSARY.md": {
       "sha256": "531f03877695af5bcff72c376f61f522359d073cbce3f6856b7e5626641d24e0",
@@ -231,9 +231,9 @@
       "version": "1.1.0"
     },
     "skills/2b-interface-design/SKILL.md": {
-      "sha256": "276382ec6e698b1030c55f814bb1c23604e5b1212a094fe15f1f30270f9cf3b1",
-      "timestamp": "2026-12-08",
-      "version": "1.8.1"
+      "sha256": "7b129f40c3226b6989506491ac6f06c176280c1314d2a9f0a84953abfc7a2150",
+      "timestamp": "2026-12-23",
+      "version": "1.8.2"
     },
     "skills/2b-interface-design/references/code-smell-baseline.md": {
       "sha256": "2e77ac82f0237cdbd2bda3514f22a7c7ea58f1016ad1cc340642ebf5bf5baa3e",
@@ -561,9 +561,9 @@
       "version": "1.3.1"
     },
     "skills/stratosphere-setup/SKILL.md": {
-      "sha256": "1dddcaa628c2d7a6e1d45a0b8d58c58155ea54697973869a09a181904917d293",
-      "timestamp": "2026-11-18",
-      "version": "1.9.0"
+      "sha256": "7932c3be135a1fafc1969325dc1a5d81f51de04392fb68822d1ec9631397b1c7",
+      "timestamp": "2026-12-23",
+      "version": "1.9.1"
     },
     "skills/stratosphere-setup/references/design-brief-guide.md": {
       "sha256": "29bbfbfd5aef8ce5cbdbb9dd47620c4666079574c5e3660a48508860a03c2cb5",
