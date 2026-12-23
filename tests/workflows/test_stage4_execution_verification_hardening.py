@@ -98,7 +98,7 @@ def test_stage4_frontmatter_version_bumps():
     for rel_path, expected_v in [
         ("workflows/3d-implement-issue.md", "2.11.0"),
         ("workflows/4a-verify-and-ship.md", "1.16.1"),
-        ("workflows/0d-nightly-consolidation.md", "1.10.0"),
+        ("workflows/0d-nightly-consolidation.md", "1.11.0"),
         ("workflows/2c-reconcile-specs.md", "1.5.0"),
     ]:
         content = read_src(rel_path)

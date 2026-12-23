@@ -426,6 +426,14 @@ def main():
             sec_errs = scan_file_for_secrets(path)
             errors.extend(sec_errs)
 
+    # 1.1 Plugin-mode rule hygiene: warn on consumer .agents/rules/*.md hardcoding .agents/skills/<name>
+    if (repo_root / '.agents' / '.stratosphere-lock.json').is_file():
+        _scripts_dir = str(Path(__file__).resolve().parent)
+        if _scripts_dir not in sys.path:
+            sys.path.insert(0, _scripts_dir)
+        import delivery
+        warnings.extend(delivery.find_stale_plugin_skill_rules(repo_root))
+
     # STATUS.md is folder state only: keep it small and local (gitignored).
     status_file = memory_dir / 'STATUS.md'
     if status_file.is_file():

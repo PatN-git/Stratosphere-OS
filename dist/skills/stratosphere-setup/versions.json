@@ -76,9 +76,9 @@
       "version": "1.11.1"
     },
     "skills/0b-stop-session/references/environment-fix-ladder.md": {
-      "sha256": "b7ddb1dfe173ad458678d4c5a20a8c019f4efb1f4afe875698ac14c307a388cc",
-      "timestamp": "2026-11-17",
-      "version": "1.2.3"
+      "sha256": "551f56a9c5845939c57b84fa575b1fb805c4552c4ed1aeaa59c915871999c902",
+      "timestamp": "2026-12-23",
+      "version": "1.3.0"
     },
     "skills/0b-stop-session/references/glossary-entry-rules.md": {
       "sha256": "4ba70f4952bc93815149e6ffd9e0f1aa78ba7960ce83c5e731cc67e105fd087e",
@@ -106,14 +106,14 @@
       "version": "1.1.0"
     },
     "skills/0d-nightly-consolidation/SKILL.md": {
-      "sha256": "11b520a1b771f3d08bd6e75e4cc5a78a2631bda66473b1f2ae6ff3364b1a601c",
-      "timestamp": "2026-12-14",
-      "version": "1.10.0"
+      "sha256": "faefb017e5f58a05c74495a5f607ea63ba90f18c25c833f460139cb34a4583b9",
+      "timestamp": "2026-12-23",
+      "version": "1.11.0"
     },
     "skills/0d-nightly-consolidation/references/environment-fix-ladder.md": {
-      "sha256": "b7ddb1dfe173ad458678d4c5a20a8c019f4efb1f4afe875698ac14c307a388cc",
-      "timestamp": "2026-11-17",
-      "version": "1.2.3"
+      "sha256": "551f56a9c5845939c57b84fa575b1fb805c4552c4ed1aeaa59c915871999c902",
+      "timestamp": "2026-12-23",
+      "version": "1.3.0"
     },
     "skills/0e-plain-english/SKILL.md": {
       "sha256": "c321ff411f247d28e85831e0b2e1ae233df0054b02ab5323123d3748992c6206",

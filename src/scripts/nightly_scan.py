@@ -8,8 +8,10 @@ Scans the transcripts of BOTH hosts for sessions with activity since a watermark
   Claude Code  <claude-root>/<project slug>/*.jsonl   (default ~/.claude/projects; the slug is the project path
                 with every non-alphanumeric character replaced by `-`; worktree folders `<slug>--claude-worktrees-*` count)
   Antigravity  <agy-root>/*/.system_generated/logs/transcript.jsonl   (default ~/.gemini/antigravity/brain;
-                sessions are not keyed by project: one belongs here when a tool call's Cwd / AbsolutePath /
-                TargetFile / Path is under --project; string args may be JSON-quoted, those keys are unquoted)
+                sessions are not keyed by project: one belongs here when a majority of its non-infra tool-call
+                paths (Cwd / AbsolutePath / TargetFile / Path; ~/.gemini, ~/.claude, and OS temp dirs excluded
+                from denominator; same-repo ~/.gemini/antigravity/worktrees/<project.name>/* counted in-project)
+                land under --project; string args may be JSON-quoted, those keys are unquoted)
 --since defaults to `last_run` in --state (default <project>/docs/nightly/.last-run.json, loaded read-only through
 nightly_state.py), else 24 hours ago. A session is listed when it has records at or after the watermark; only
 those records are counted. Its start is its first such record.
@@ -21,12 +23,15 @@ Prints, per host, sessions / tool calls / errors; per session id, start, calls, 
 which is 0d's sampling order; `repeats` = calls whose tool and command/target already appeared in the same session,
 the redundant-call signal); per failing call the tool name and its command/target, whitespace-collapsed, secret-looking
 values masked, cut at 120 chars. Claude: the tool_use whose tool_result has is_error. Antigravity: each call of a
-step whose status is ERROR/INVALID or that carries `error` (a failing step counts once, however many calls it has);
-a GENERIC step that fails without tool_calls is the error of the step just before it and lists that step's calls.
+step whose status is ERROR/INVALID or that carries `error` (a failing step counts once, however many calls it has),
+with an optional masked single-line `error` snippet (cut at 100 chars, omitted when empty) from `rec["error"]`;
+call-less GENERIC steps correlate in FIFO order against the prior non-failing PLANNER_RESPONSE's tool_calls
+(falling back to the last call only if the queue was never drained, else GENERIC).
 Closes with `skipped: N unparsable/unknown records`. The transcript formats are undocumented host internals, so an
 unreadable record is counted, never fatal.
 
-Never prints message text, thinking, tool output or any key name from a record: only the fixed fields above.
+Never prints message text, thinking, tool output or any key name from a record: only the fixed fields above
+(including the masked, 100-char-capped `error` snippet on failing Antigravity calls).
 Writes nothing. Stdlib only.
 """
 import argparse
@@ -36,12 +41,14 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import nightly_state  # noqa: E402  (read-only `load` for the watermark)
 
 LIMIT = 120
+ERROR_LIMIT = 100
 MAX_SHOWN = 8  # failing calls listed per session in text mode (--json has all)
 CLAUDE_TARGET_KEYS = ('command', 'file_path', 'path', 'notebook_path', 'pattern', 'url')
 AGY_SCOPE_KEYS = ('Cwd', 'AbsolutePath', 'TargetFile', 'Path')
@@ -82,12 +89,12 @@ def claude_slug(project):
     return re.sub(r'[^A-Za-z0-9]', '-', str(project))
 
 
-def trim(text):
-    """One line, secret-looking values masked, cut at LIMIT characters."""
+def trim(text, limit=LIMIT):
+    """One line, secret-looking values masked, cut at limit characters."""
     text = ' '.join(str(text).split())
     for rx, sub in MASKS:
         text = rx.sub(sub, text)
-    return text if len(text) <= LIMIT else text[:LIMIT - 1] + '…'
+    return text if len(text) <= limit else text[:limit - 1] + '…'
 
 
 def tool_name(value):
@@ -221,11 +228,28 @@ def under(path, root):
     return n == root or n.startswith(root.rstrip(os.sep) + os.sep)
 
 
+def _ignored_scope_roots():
+    """Global host/infra and OS temp prefixes excluded from AGY attribution denominator."""
+    home = Path.home()
+    roots = [str(home / '.gemini'), str(home / '.claude'), tempfile.gettempdir()]
+    return tuple(dict.fromkeys(_norm_path(r) for r in roots if r))
+
+
+def _agy_worktree_root(root):
+    """AGY worktree directory prefix for the same repo: ~/.gemini/antigravity/worktrees/<project.name>."""
+    name = Path(root).name
+    return _norm_path(str(Path.home() / '.gemini' / 'antigravity' / 'worktrees' / name)) if name else ''
+
+
 def scan_agy(path, since, root):
-    """(Session | None, skipped). Scoped to the project by the paths its tool calls touch (any step, any time).
-    A step that fails without tool_calls (type GENERIC: the error of the call before it) takes the calls of the step
-    just before it."""
-    s, skipped, last, mine, pending = Session(path.parents[2].name), 0, None, False, None
+    """(Session | None, skipped). Scoped to the project by modal/majority workspace paths across all steps
+    (excluding global host/infra and temp paths; counting same-repo AGY worktrees as in-project).
+    Call-less GENERIC steps pop from a FIFO queue populated by non-failing PLANNER_RESPONSE tool_calls."""
+    s, skipped, last = Session(path.parents[2].name), 0, None
+    in_root, other_paths = 0, 0
+    ignored_roots = _ignored_scope_roots()
+    wt_root = _agy_worktree_root(root)
+    call_queue, last_calls, queue_drained = [], [], False
     for rec in records(path):
         if not isinstance(rec, dict) or not ({'type', 'status', 'tool_calls'} & rec.keys()):
             skipped += 1
@@ -246,22 +270,49 @@ def scan_agy(path, since, root):
             a = a if isinstance(a, dict) else {}
             argv.append((tool_name(c.get('name')),
                          {k: unquote(a[k]) for k in AGY_SCOPE_KEYS + AGY_TARGET_KEYS + AGY_RANGE_KEYS if k in a}))
-        before, pending = pending, argv
-        mine = mine or any(under(a.get(k), root) for _, a in argv for k in AGY_SCOPE_KEYS)
+        for _, a in argv:
+            for k in AGY_SCOPE_KEYS:
+                p = a.get(k)
+                if not isinstance(p, str) or not p:
+                    continue
+                if under(p, root) or (wt_root and under(p, wt_root)):
+                    in_root += 1
+                elif os.path.isabs(p) and not any(under(p, excl) for excl in ignored_roots):
+                    other_paths += 1
+        rec_type = rec.get('type')
+        status = rec.get('status')
+        is_err = (isinstance(status, str) and status.upper() in ('ERROR', 'INVALID')) or bool(rec.get('error'))
+        matched = None
+        if not argv and rec_type == 'GENERIC':
+            if call_queue:
+                matched = [call_queue.pop(0)]
+                queue_drained = True
+            elif not queue_drained and last_calls:
+                matched = last_calls[-1:]
+        elif rec_type == 'PLANNER_RESPONSE' and argv and not is_err:
+            call_queue = list(argv)
+            last_calls = list(argv)
+            queue_drained = False
+        elif argv and not is_err:
+            last_calls = list(argv)
         for name, a in argv:
             s.call(name, first_str(a, AGY_TARGET_KEYS), live, _read_span(a) if name in READ_TOOLS else (None, None))
         if not live:
             continue
         s.touch(ts)
-        status = rec.get('status')
-        if (isinstance(status, str) and status.upper() in ('ERROR', 'INVALID')) or rec.get('error'):
-            if not argv and rec.get('type') in ('ERROR_MESSAGE', 'PLANNER_RESPONSE'):
+        if is_err:
+            if not argv and rec_type in ('ERROR_MESSAGE', 'PLANNER_RESPONSE'):
                 continue
             s.errors += 1
-            if not argv and rec.get('type') == 'GENERIC':
-                argv = before
-            for name, a in argv or [(tool_name(rec.get('type')), {})]:
-                s.failing.append({'tool': name, 'target': trim(first_str(a, AGY_TARGET_KEYS))})
+            raw_err = rec.get('error')
+            err_sn = trim(raw_err, limit=ERROR_LIMIT) if isinstance(raw_err, str) and raw_err else ''
+            fail_calls = matched if matched is not None else (argv or [(tool_name(rec_type), {})])
+            for name, a in fail_calls:
+                entry = {'tool': name, 'target': trim(first_str(a, AGY_TARGET_KEYS))}
+                if err_sn:
+                    entry['error'] = err_sn
+                s.failing.append(entry)
+    mine = in_root > 0 and in_root >= other_paths
     return (s if mine and s.seen else None), skipped
 
 
@@ -311,7 +362,11 @@ def render(report):
         for s in h['sessions']:
             lines.append(f"  {'sub ' if s['sub'] else ''}{s['id']} {s['start']} calls={s['tool_calls']} "
                          f"errors={s['errors']} repeats={s['repeats']}")
-            lines += [f"    ! {f['tool']}  {f['target']}".rstrip() for f in s['failing'][:MAX_SHOWN]]
+            for f in s['failing'][:MAX_SHOWN]:
+                line = f"    ! {f['tool']}  {f['target']}".rstrip()
+                if f.get('error'):
+                    line += f"  [{f['error']}]"
+                lines.append(line)
             if len(s['failing']) > MAX_SHOWN:
                 lines.append(f"    … +{len(s['failing']) - MAX_SHOWN} more failing calls (--json lists all)")
     lines.append(f"skipped: {report['skipped']} unparsable/unknown records")

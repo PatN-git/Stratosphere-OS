@@ -99,6 +99,49 @@ def locate_scaffolder(project_root: Path) -> Path | None:
     return None
 
 
+BUNDLED_RULES = frozenset({"memory-protocol.md", "okf-protocol.md", "output-mode.md"})
+_LOCAL_SKILL_REF_RE = re.compile(r"\.agents/skills/([a-z0-9-]+)(?![a-z0-9-*])")
+_PLUGIN_FALLBACK_RE = re.compile(r"<skill-dir>|plugin\s+bundle", re.IGNORECASE)
+
+
+def find_stale_plugin_skill_rules(project_root: Path, lock_data: dict | None = None) -> list[str]:
+    """Return non-blocking warnings for consumer .agents/rules/*.md hardcoding .agents/skills/<name> in plugin mode."""
+    if lock_data is None:
+        _, lock_data = get_lockfile_data(project_root)
+    if not isinstance(lock_data, dict) or lock_data.get("skill_delivery") != "plugin":
+        return []
+    rules_dir = project_root / ".agents" / "rules"
+    if not rules_dir.is_dir():
+        return []
+    artifacts = lock_data.get("artifacts")
+    managed_rules = set()
+    if isinstance(artifacts, (dict, list)):
+        for key in artifacts:
+            if isinstance(key, str):
+                norm = key.replace("\\", "/")
+                while norm.startswith("./"):
+                    norm = norm[2:]
+                if norm.startswith(".agents/rules/"):
+                    managed_rules.add(norm)
+    warnings = []
+    for rule_path in sorted(rules_dir.glob("*.md")):
+        rel = f".agents/rules/{rule_path.name}"
+        if rule_path.name in BUNDLED_RULES or rel in managed_rules:
+            continue
+        try:
+            text = rule_path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        matches = sorted(set(_LOCAL_SKILL_REF_RE.findall(text)))
+        if matches and not _PLUGIN_FALLBACK_RE.search(text):
+            refs = ", ".join(f".agents/skills/{name}" for name in matches)
+            warnings.append(
+                f"Plugin-mode rule '{rel}' references local path(s) ({refs}) "
+                f"without '<skill-dir>' or plugin bundle fallback (skill_delivery is 'plugin')."
+            )
+    return warnings
+
+
 def cmd_status(project_root: Path):
     lock_file, data = get_lockfile_data(project_root)
     if not lock_file.exists():
@@ -119,6 +162,8 @@ def cmd_status(project_root: Path):
     print(f"  Installed Version:{version}")
     print(f"  Lockfile:         {lock_file}")
     print(f"  Plugin Skills Dir: {plugin_skills_dir}")
+    for warn in find_stale_plugin_skill_rules(project_root, data):
+        print(f"  [WARN] {warn}")
     return 0
 
 
