@@ -300,9 +300,21 @@ def get_dark_var(name: str, colors_dark: dict, derived_val: str, warnings: list 
         val = colors_dark[name]
         if isinstance(val, str):
             return val
-        if warnings is not None:
-            warnings.append(f"/* design-theme: dark {name} is a grouped/non-string token, fell back to derived value */")
+        msg = f"/* design-theme: dark {name} is a grouped/non-string token, fell back to derived value */"
+        if warnings is not None and msg not in warnings:
+            warnings.append(msg)
     return derived_val
+
+def _resolve_layered_dark(name: str, fallback_name: str, colors_dark: dict, derived_val: str, warnings: list = None) -> str:
+    """Resolves a specific colorsDark override, checking fallback_name only if name is absent or non-string."""
+    if name in colors_dark:
+        val = colors_dark[name]
+        if isinstance(val, str):
+            return val
+        msg = f"/* design-theme: dark {name} is a grouped/non-string token, fell back to derived value */"
+        if warnings is not None and msg not in warnings:
+            warnings.append(msg)
+    return get_dark_var(fallback_name, colors_dark, derived_val, warnings)
 
 def detect_tailwind_major(start_dir: str) -> int:
     """Tailwind major version from the nearest package.json (walking up from start_dir)
@@ -394,10 +406,10 @@ def generate_css(data: dict, tailwind: int = 4) -> tuple:
     derived_muted_fg_dark = derive_dark_color(on_surface, 'muted-text', warnings)
     
     # Overrides layered: specific override, then general override, then light derived value
-    dark_muted = get_dark_var('muted', colors_dark, get_dark_var('neutral', colors_dark, derived_muted_dark, warnings), warnings)
-    dark_border = get_dark_var('border', colors_dark, get_dark_var('neutral', colors_dark, derived_border_dark, warnings), warnings)
-    dark_input = get_dark_var('input', colors_dark, get_dark_var('neutral', colors_dark, derived_border_dark, warnings), warnings)
-    dark_muted_foreground = get_dark_var('muted-foreground', colors_dark, get_dark_var('on-surface', colors_dark, derived_muted_fg_dark, warnings), warnings)
+    dark_muted = _resolve_layered_dark('muted', 'neutral', colors_dark, derived_muted_dark, warnings)
+    dark_border = _resolve_layered_dark('border', 'neutral', colors_dark, derived_border_dark, warnings)
+    dark_input = _resolve_layered_dark('input', 'neutral', colors_dark, derived_border_dark, warnings)
+    dark_muted_foreground = _resolve_layered_dark('muted-foreground', 'on-surface', colors_dark, derived_muted_fg_dark, warnings)
     
     dark_vars = {
         '--background': dark_surface,
