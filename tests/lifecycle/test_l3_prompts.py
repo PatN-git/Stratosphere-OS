@@ -93,7 +93,7 @@ def test_4a_asks_for_the_audit_only_gate_and_forbids_shipping():
 
 def test_2b_states_the_fixture_has_no_ui_so_path_c_is_reachable():
     """Fact 10: Path C is the only branch fully exercisable headlessly - A needs
-    Stitch or the Claude Design MCP, B is native UI."""
+    Stitch MCP, B is native UI."""
     assert "no user interface" in p.load("2b")
 
 

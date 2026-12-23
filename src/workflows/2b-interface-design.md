@@ -6,8 +6,8 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: HITL
-version: "1.8.1"
-timestamp: 2026-12-08
+version: "1.8.2"
+timestamp: 2026-12-23
 ---
 
 # Interface Design
@@ -26,7 +26,7 @@ Run the `load-memory` skill to restore session context (read-only).
 2. If no external surface/code change → skip (no design doc produced); **promote parent epic `needs_spec → planned`** (`set_status(<n>, planned)`, `.agents/scripts/tracker.py`) since the spec is complete with no design step; then handoff to `/3b-create-issue`.
 3. If feature has no UI surface → Path C.
 4. If UI surface, read "Design Source" from `.memory/DESIGN_RULES.md` §2 and branch:
-   - `stitch` or `claude-design` → Path A (generator-assisted). A1 = Whole-page; A2 = Feature-on-existing. (If generator tools absent: A1 stays Path A; A2 prompts user, or defaults to Path B if AFK).
+   - `stitch` → Path A (generator-assisted). A1 = Whole-page; A2 = Feature-on-existing. (If generator tools absent: A1 stays Path A; A2 prompts user, or defaults to Path B if AFK).
    - `native`  → Path B (Reference-driven native).
    - Unset → ask user, write choice back to §2, branch.
 
@@ -54,9 +54,8 @@ Run the `load-memory` skill to restore session context (read-only).
 *(Path B and Path C skip directly to Phase 4: Harmonize & Freeze)*
 1. Assemble brief for winning direction only. Specify: scope, regions/states/breakpoints, and §3 Immortal Components as hard constraints. Do not inline tokens. Follow `references/design-brief-guide.md` §A.
 2. Feed design context:
-   - Stitch: set .memory/DESIGN.md as Stitch Design System [[DR-011]]; Stitch MCP only pulls layout [[DR-015]].
-   - Claude Design: run /design-sync first; never let Claude cold-implement (violates DR-004).
-   - Bootstrap: if DESIGN.md empty, let generator propose initial visual language.
+   - Stitch: set `.memory/DESIGN.md` as Stitch Design System [[DR-011]]; Stitch MCP only pulls layout [[DR-015]].
+   - Bootstrap: if `DESIGN.md` empty, let generator propose initial visual language.
 3. Write brief into design doc under `## Design Brief (issued)` and halt.
 
 ## Phase 4: Harmonize & Freeze
@@ -65,10 +64,8 @@ Run the `load-memory` skill to restore session context (read-only).
 **Full-stack rule (Path A/B):** if the feature also introduces a new non-UI `seam` (API/schema/adapter contract) not already covered elsewhere, additionally produce a `## Interface Contract` block per Path C step 1 — a full-stack slice freezes **both** its UI blueprint and its backend contract here, so `3d` never improvises the seam. Downstream readers (3b, 3d Phase 0, 4a) read whichever blocks are present.
 
 ### Path A (Generator-assisted):
-1. Ingest layout:
-   - **Stitch:** Ingest layout via Stitch MCP (`get_screen`). If `mcp:stitch/*` tools are not registered in active tool declarations, read `mcp_config.json` or `.env.local` for the Stitch Api Key and query the JSON-RPC endpoint directly via PowerShell.
-   - **Claude Design:** Pull layout and code changes (never persist `/design-sync` live sync).
-2. Token Snap — map generator hex/px to existing `DESIGN.md` tokens (DR-009). OKLCH is preserved on Claude Design; snap is only a fallback for untokened values.
+1. Ingest layout via Stitch MCP (`get_screen`). If `mcp:stitch/*` tools absent from active tool declarations, read `mcp_config.json` or `.env.local` for Stitch API key and query JSON-RPC endpoint directly via PowerShell.
+2. Token Snap — map generator hex/px to existing `DESIGN.md` tokens (DR-009); snap is fallback for untokened values only.
 3. Immortal Components: A1 → propose new shell as §3 Immortal Component; on confirmation, register in `.memory/DESIGN_RULES.md` §3 immediately. A2 → discard any generator changes to global shell components (DR-008/DR-010).
 4. Run design-theme: python .agents/scripts/design/design_theme.py --design .memory/DESIGN.md --out <app-css-dir>/theme.tokens.css. Import theme.tokens.css below @import "tailwindcss" (or bottom of stylesheet).
 5. Run UX / System Stress Test.

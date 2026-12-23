@@ -4,8 +4,8 @@ title: Design Rules
 description: Project structural rules and operational design governance.
 generated:
   by: stratosphere-setup
-  at: 2026-09-29
-version: "1.0.8"
+  at: 2026-12-23
+version: "1.0.9"
 ---
 # DESIGN RULES
 
@@ -39,7 +39,7 @@ All entries are `[LAW]`-tier with `[DR-xxx]` IDs.
 
 ## 2. Design Reference Rules
 
-**Design Source:** `<stitch | claude-design | native — set during /stratosphere-setup>`
+**Design Source:** `<stitch | native — set during /stratosphere-setup>`
 **Design References (native projects):** `<reference URLs/templates used to bootstrap the design system — provenance>`
 
 Treat the external design generator as the **mood board**, not the **source of truth**. When Design Source = `native`, the design system is bootstrapped from human-supplied references + native composition, and the SAME adopt/freeze discipline applies.
@@ -48,14 +48,14 @@ Treat the external design generator as the **mood board**, not the **source of t
 
 **DESIGN.md round-trip:** `.memory/DESIGN.md` conforms to the open `DESIGN.md` format. It is the SSOT. Flow: on bootstrap or when the design system changes, feed `.memory/DESIGN.md` to the chosen generator as hard constraints. The design files are reconciled by the Token-Snap **script/agent**, not hand-synced.
 
-<!-- SOS:BLOCK id=design-reference-rules v=1.0.6 -->
+<!-- SOS:BLOCK id=design-reference-rules v=1.0.9 -->
 - **[[DR-007]] [LAW]** Extract data and feature-level layout. Pull content, visual styles, and the feature/page-body layout from the external generator. For GLOBAL structure (chrome: nav/sidebar/footer/page shell), defer to §3 Immortal Components when one exists.
 - **[[DR-008]] [LAW]** Structural Shield applies ONLY where an Immortal Component governs the structure — then discard a conflicting generator export. On a net-new page or an explicit full redesign (no governing Immortal Component, or intentional replacement), ADOPT the generator's layout instead of discarding it.
-- **[[DR-009]] [LAW]** Token Snap: Token Snap = **script does mechanical conversion, human curates** which tokens to keep. Applies to **any external source (Stitch / Claude Design)**. On a greenfield first-run the direction reverses — the generator/references seed the initial tokens (see the DESIGN.md round-trip note above). When `DESIGN.md` is supplied to the generator, output already conforms, so snap is only a fallback for un-tokened values.
-- **[[DR-010]] [LAW]** When any external design generator (Stitch / Claude Design) suggests a structural change to a global component (Navbar, Sidebar, Footer), this is drift, not intent. Do not propagate.
+- **[[DR-009]] [LAW]** Token Snap: **script does mechanical conversion, human curates** kept tokens. Applies to **external sources (Stitch)**. On greenfield first-run, direction reverses — generator/references seed initial tokens (see DESIGN.md round-trip note above). When `DESIGN.md` is supplied to generator, output conforms; snap is fallback for un-tokened values.
+- **[[DR-010]] [LAW]** When external design generator (Stitch) suggests structural change to global component (Navbar, Sidebar, Footer), treat as drift, not intent. Do not propagate.
 - **[[DR-011]] [LAW]** Feed the chosen generator a current `DESIGN.md` as input context whenever possible. Name the exact **Google Fonts** family so it renders as a hard constraint ([[DR-016]]).
 - **[[DR-014]] [LAW]** Adopt-and-Register: A first-time or full-redesign layout accepted from the chosen generator is registered/updated as a §3 Immortal Component ([LAW]-tier, propose to user at design time in 2b, or via 0b/setup; register on user confirmation). Thereafter it shields future feature work (DR-008/010).
-- **[[DR-015]] [LAW]** Freeze-and-Read-from-Repo: Generator output is ingested once at 2b time (MCP if connected, else export/paste) and frozen into the repo; no lifecycle step reads live generator. The MCP is an optional ingest accelerator, never a runtime dependency. Claude Design's two-way Claude Code sync is **frozen** (ingest → snap → reconcile into the one SSOT; never live).
+- **[[DR-015]] [LAW]** Freeze-and-Read-from-Repo: Ingest generator output once at 2b (MCP if connected, else export/paste) and freeze into repo; no lifecycle step reads live generator. MCP is optional ingest accelerator, never runtime dependency.
 - **[[DR-016]] [LAW]** Typography source — Google Fonts. Author every `DESIGN.md` `fontFamily` from the Google Fonts catalog (renderable by generators as a hard constraint; self-hostable via `next/font/google` / `@fontsource`). Non-GF brand fonts: keep the real family in the SSOT and declare a Google Fonts **stand-in for mockups only**, applying the real font at implementation. Pair wide choice with restraint: one display/serif + one neutral/sans ([[DR-011]]).
 <!-- SOS:/BLOCK id=design-reference-rules -->
 
