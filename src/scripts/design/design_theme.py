@@ -227,9 +227,13 @@ def convert_to_clamp(val) -> str:
     return f"clamp({min_str}, calc({min_str} + {diff_str} * ((100vw - 360px) / 920)), {max_str})"
 
 def get_color_token(colors: dict, name: str, fallback_val: str, warnings: list) -> str:
-    """Retrieves a color token, recording fallback warnings if missing."""
+    """Retrieves a color token, recording fallback warnings if missing or non-string."""
     if name in colors:
-        return colors[name]
+        val = colors[name]
+        if isinstance(val, str):
+            return val
+        warnings.append(f"/* design-theme: {name} is a grouped/non-string token, fell back to {fallback_val} */")
+        return fallback_val
     warnings.append(f"/* design-theme: {name} missing, fell back to {fallback_val} */")
     return fallback_val
 
@@ -290,10 +294,14 @@ def derive_dark_color(light_color: str, role: str, warnings: list) -> str:
     else:
         return light_color
 
-def get_dark_var(name: str, colors_dark: dict, derived_val: str) -> str:
-    """Resolves dark variable value prioritizing colorsDark overrides."""
+def get_dark_var(name: str, colors_dark: dict, derived_val: str, warnings: list = None) -> str:
+    """Resolves dark variable value prioritizing string colorsDark overrides."""
     if name in colors_dark:
-        return colors_dark[name]
+        val = colors_dark[name]
+        if isinstance(val, str):
+            return val
+        if warnings is not None:
+            warnings.append(f"/* design-theme: dark {name} is a grouped/non-string token, fell back to derived value */")
     return derived_val
 
 def detect_tailwind_major(start_dir: str) -> int:
@@ -368,12 +376,12 @@ def generate_css(data: dict, tailwind: int = 4) -> tuple:
     }
     
     # 2. Resolve dark colors with optional overrides
-    dark_surface = get_dark_var('surface', colors_dark, derive_dark_color(surface, 'background', warnings))
-    dark_on_surface = get_dark_var('on-surface', colors_dark, derive_dark_color(on_surface, 'text', warnings))
-    dark_primary = get_dark_var('primary', colors_dark, derive_dark_color(primary, 'accent', warnings))
-    dark_secondary = get_dark_var('secondary', colors_dark, derive_dark_color(secondary, 'accent', warnings))
-    dark_tertiary = get_dark_var('tertiary', colors_dark, derive_dark_color(tertiary, 'accent', warnings))
-    dark_error = get_dark_var('error', colors_dark, derive_dark_color(error, 'destructive', warnings))
+    dark_surface = get_dark_var('surface', colors_dark, derive_dark_color(surface, 'background', warnings), warnings)
+    dark_on_surface = get_dark_var('on-surface', colors_dark, derive_dark_color(on_surface, 'text', warnings), warnings)
+    dark_primary = get_dark_var('primary', colors_dark, derive_dark_color(primary, 'accent', warnings), warnings)
+    dark_secondary = get_dark_var('secondary', colors_dark, derive_dark_color(secondary, 'accent', warnings), warnings)
+    dark_tertiary = get_dark_var('tertiary', colors_dark, derive_dark_color(tertiary, 'accent', warnings), warnings)
+    dark_error = get_dark_var('error', colors_dark, derive_dark_color(error, 'destructive', warnings), warnings)
     
     dark_primary_fg = derive_foreground(dark_primary, 'dark_primary', warnings)
     dark_secondary_fg = derive_foreground(dark_secondary, 'dark_secondary', warnings)
@@ -386,10 +394,10 @@ def generate_css(data: dict, tailwind: int = 4) -> tuple:
     derived_muted_fg_dark = derive_dark_color(on_surface, 'muted-text', warnings)
     
     # Overrides layered: specific override, then general override, then light derived value
-    dark_muted = get_dark_var('muted', colors_dark, get_dark_var('neutral', colors_dark, derived_muted_dark))
-    dark_border = get_dark_var('border', colors_dark, get_dark_var('neutral', colors_dark, derived_border_dark))
-    dark_input = get_dark_var('input', colors_dark, get_dark_var('neutral', colors_dark, derived_border_dark))
-    dark_muted_foreground = get_dark_var('muted-foreground', colors_dark, get_dark_var('on-surface', colors_dark, derived_muted_fg_dark))
+    dark_muted = get_dark_var('muted', colors_dark, get_dark_var('neutral', colors_dark, derived_muted_dark, warnings), warnings)
+    dark_border = get_dark_var('border', colors_dark, get_dark_var('neutral', colors_dark, derived_border_dark, warnings), warnings)
+    dark_input = get_dark_var('input', colors_dark, get_dark_var('neutral', colors_dark, derived_border_dark, warnings), warnings)
+    dark_muted_foreground = get_dark_var('muted-foreground', colors_dark, get_dark_var('on-surface', colors_dark, derived_muted_fg_dark, warnings), warnings)
     
     dark_vars = {
         '--background': dark_surface,

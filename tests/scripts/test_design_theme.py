@@ -146,5 +146,38 @@ colorsDark:
         # Should generate a dark contrast warning for foreground because surface and on-surface in dark mode will be too close
         self.assertIn("/* design-theme: dark contrast foreground", css_out)
 
+    def test_grouped_color_token_fallback(self):
+        yaml_content = """---
+type: design
+colors:
+  primary:
+    default: "oklch(0.35 0.1 240)"
+    hover: "oklch(0.45 0.1 240)"
+  surface: "oklch(0.985 0 0)"
+  on-surface: "oklch(0.205 0 0)"
+---
+"""
+        data = design_theme.parse_yaml(design_theme.extract_frontmatter(yaml_content))
+        css_out, _ = design_theme.generate_css(data)
+        self.assertIn("/* design-theme: primary is a grouped/non-string token, fell back to oklch(0.205 0 0) */", css_out)
+        self.assertIn("--primary: oklch(0.205 0 0);", css_out.split(".dark {")[0])
+
+    def test_grouped_dark_color_token_fallback(self):
+        yaml_content = """---
+type: design
+colors:
+  primary: "oklch(0.205 0 0)"
+  surface: "oklch(0.985 0 0)"
+  on-surface: "oklch(0.205 0 0)"
+colorsDark:
+  primary:
+    default: "oklch(0.4 0.1 120)"
+---
+"""
+        data = design_theme.parse_yaml(design_theme.extract_frontmatter(yaml_content))
+        css_out, _ = design_theme.generate_css(data)
+        self.assertIn("/* design-theme: dark primary is a grouped/non-string token, fell back to derived value */", css_out)
+        self.assertIn("--primary: oklch(0.285 0.0000 0);", css_out.split(".dark {")[1])
+
 if __name__ == '__main__':
     unittest.main()
