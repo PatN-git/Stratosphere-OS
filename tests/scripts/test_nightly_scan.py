@@ -628,3 +628,41 @@ def test_agy_error_snippet_masked_single_line_and_capped_at_100(env):
     assert len(err) == 100 and err.endswith("…")
     assert "\n" not in err and "\t" not in err
     assert "superSECRET123" not in err and "ghp_abcdefghijkl98" not in err and "***" in err
+
+
+def test_agy_sibling_worktree_counts_as_foreign_in_modal_attribution(env):
+    """BT-315: sibling AGY worktrees count toward other_paths instead of being ignored under ~/.gemini."""
+    fake_home, extra_env = _isolated_host_env(env["tmp"])
+    here = str(env["project"] / "one.py")
+    other_wt_dir = fake_home / ".gemini" / "antigravity" / "worktrees" / (env["project"].name + "-other") / "feat-b"
+
+    agy_session(env, "foreign-wt-dominant", [
+        step(iso(13, 0), [("read_file", {"Path": here})]),
+        step(iso(13, 1), [("read_file", {"Path": str(other_wt_dir / "a.py")})]),
+        step(iso(13, 2), [("read_file", {"Path": str(other_wt_dir / "b.py")})]),
+        step(iso(13, 3), [("read_file", {"Path": str(other_wt_dir / "c.py")})]),
+    ])
+
+    data = _run_with_env(env, extra_env)
+    assert data["hosts"]["agy"]["sessions"] == []
+
+
+def test_agy_non_planner_fallback_rearms_after_drained_queue_and_drains_once(env):
+    """BT-315: non-PLANNER_RESPONSE tool steps clear drained state and blame at most one GENERIC error."""
+    here = str(env["project"])
+    f1 = str(env["project"] / "a.py")
+    f2 = str(env["project"] / "b.py")
+    agy_session(env, "non-planner-fallback", [
+        step(iso(13, 0), [("read_file", {"Path": f1})]),
+        step(iso(13, 1), [], status="DONE", kind="GENERIC"),
+        step(iso(13, 2), [("edit_file", {"Path": f2})], kind="TOOL_CALL"),
+        step(iso(13, 3), [], status="ERROR", kind="GENERIC", error="first err"),
+        step(iso(13, 4), [], status="ERROR", kind="GENERIC", error="second err"),
+    ])
+
+    s = as_json(env)["hosts"]["agy"]["sessions"][0]
+    assert s["errors"] == 2
+    assert s["failing"] == [
+        {"tool": "edit_file", "target": cut(f2), "error": "first err"},
+        {"tool": "GENERIC", "target": "", "error": "second err"},
+    ]

@@ -235,6 +235,11 @@ def _ignored_scope_roots():
     return tuple(dict.fromkeys(_norm_path(r) for r in roots if r))
 
 
+def _agy_worktrees_root():
+    """Parent directory of all AGY worktrees: ~/.gemini/antigravity/worktrees."""
+    return _norm_path(str(Path.home() / '.gemini' / 'antigravity' / 'worktrees'))
+
+
 def _agy_worktree_root(root):
     """AGY worktree directory prefix for the same repo: ~/.gemini/antigravity/worktrees/<project.name>."""
     name = Path(root).name
@@ -248,6 +253,7 @@ def scan_agy(path, since, root):
     s, skipped, last = Session(path.parents[2].name), 0, None
     in_root, other_paths = 0, 0
     ignored_roots = _ignored_scope_roots()
+    all_wt_root = _agy_worktrees_root()
     wt_root = _agy_worktree_root(root)
     call_queue, last_calls, queue_drained = [], [], False
     for rec in records(path):
@@ -277,7 +283,9 @@ def scan_agy(path, since, root):
                     continue
                 if under(p, root) or (wt_root and under(p, wt_root)):
                     in_root += 1
-                elif os.path.isabs(p) and not any(under(p, excl) for excl in ignored_roots):
+                elif os.path.isabs(p) and (
+                    under(p, all_wt_root) or not any(under(p, excl) for excl in ignored_roots)
+                ):
                     other_paths += 1
         rec_type = rec.get('type')
         status = rec.get('status')
@@ -289,12 +297,15 @@ def scan_agy(path, since, root):
                 queue_drained = True
             elif not queue_drained and last_calls:
                 matched = last_calls[-1:]
+                queue_drained = True
         elif rec_type == 'PLANNER_RESPONSE' and argv and not is_err:
             call_queue = list(argv)
             last_calls = list(argv)
             queue_drained = False
         elif argv and not is_err:
+            call_queue = []
             last_calls = list(argv)
+            queue_drained = False
         for name, a in argv:
             s.call(name, first_str(a, AGY_TARGET_KEYS), live, _read_span(a) if name in READ_TOOLS else (None, None))
         if not live:
