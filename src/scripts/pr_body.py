@@ -58,6 +58,7 @@ DEFAULT_RISK_PATHS = ".agents/skills/4a-verify-and-ship/references/merge-risk-pa
 TABLE_RULE_RE = re.compile(r"^\|\s*(`[^|]+`)\s*\|\s*`([a-z-]+)`\s*\|", re.M)
 EXT_RULE_RE = re.compile(r"^[-*\s]*`?([^`\s→]+)`?\s*(?:→|->)\s*`?([\w-]+)`?\s*$")
 STR = r'"(?:[^"\\]|\\.)*"'
+STRATOS_PR_RE = re.compile(r"```stratos-pr[ \t]*\r?\n(.*?)\r?\n```", re.S)
 SLICE_RE = re.compile(rf"\{{id: ({ID}), (?:parent: ({ID}), )?summary: ({STR}|[^,}}]*), verdict: (\w+), audit_rounds: (\d+)\}}")
 VERDICTS = ("PASS", "WAIVED", "SKIP")
 PARENT_RE = re.compile(ID)
@@ -66,8 +67,12 @@ NO_PARENT = "—"
 DRIFT_OK = (".memory/", "docs/", ".tmp/")  # paths allowed to be dirty (same set as 4a's clean-tree guard)
 FULL_SIMPLE = {("npm", "test"), ("yarn", "test"), ("pnpm", "test"), ("npm", "run", "test"),
                ("yarn", "run", "test"), ("pnpm", "run", "test"), ("make", "test")}
-RUNNER_FLAG_RE = re.compile(r"^(?:-q|-v|-vv|-x|--run|--no-header|-n\d+|-n=\S+|--dist=\S+|--tb=\S+|--color=\S+|--reporter=\S+)$")
-RUNNER_VALUE_FLAGS = ("-n", "--dist", "-p")
+RUNNER_FLAG_RE = re.compile(
+    r"^(?:-q|-v|-vv|-x|--run|--no-header|-n\d+|-n=\S+|--dist=\S+|--tb=\S+|--color=\S+|--reporter=\S+"
+    r"|--maxWorkers=\S+|--max-workers=\S+|--minWorkers=\S+|--min-workers=\S+"
+    r"|--pool=\S+|--bail(?:=\S+)?|--no-color|--silent|--no-file-parallelism)$"
+)
+RUNNER_VALUE_FLAGS = ("-n", "--dist", "-p", "--maxWorkers", "--max-workers", "--minWorkers", "--min-workers", "--pool", "--reporter")
 UNITTEST_VALUE_FLAGS = ("-s", "-p", "-t")
 SEGMENT_BREAKS = {";", "&&", "||", "|", "&"}
 
@@ -183,12 +188,20 @@ def risk_rules(risk_paths=None):
     return rules
 
 
+def _read_text_auto(path):
+    """Read text from path handling UTF-16LE/BE BOMs and UTF-8-SIG, normalizing CRLF/CR to LF."""
+    raw = Path(path).read_bytes()
+    text = raw.decode("utf-16") if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else raw.decode("utf-8-sig")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def parse_prior(text):
     """Return ([epic ids], {int id: (id, parent, summary_json, verdict, rounds)}, {list fields}, notes) from a prior body.
 
     Epics come from `features: [..]`, else a legacy single `feature:` (which is also the parent of rows without one).
     """
-    m = re.search(r"```stratos-pr\n(.*?)\n```", text, re.S)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    m = STRATOS_PR_RE.search(text)
     blk = m.group(1) if m else ""
     legacy = re.search(rf"^feature: ({ID})", blk, re.M)
     feats = re.search(r"^features: \[(.*)\]$", blk, re.M)
@@ -276,6 +289,8 @@ def _segment_full(t):
         i = 0
         while i < len(rest):
             if rest[i] in RUNNER_VALUE_FLAGS:
+                if i + 1 >= len(rest):
+                    return False
                 i += 2
                 continue
             if not RUNNER_FLAG_RE.match(rest[i]):
@@ -521,9 +536,13 @@ def cmd_build(args):
             print(f"[PR-BODY-ERROR] {flag} must look like BT-<n> or BT-L-<nnn>-<slug>, got {bad!r}", file=sys.stderr)
             return 2
     try:
-        prior_text = Path(args.prior_body_file).read_text(encoding="utf-8-sig") if args.prior_body_file else ""
+        prior_text = _read_text_auto(args.prior_body_file) if args.prior_body_file else ""
     except (OSError, ValueError) as e:
         print(f"[PR-BODY-ERROR] cannot read --prior-body-file: {e}", file=sys.stderr)
+        return 2
+    if args.prior_body_file and prior_text.strip() and not STRATOS_PR_RE.search(prior_text):
+        print("[PR-BODY-ERROR] --prior-body-file is non-empty but contains no parseable stratos-pr block "
+              "(omit --prior-body-file when adopting a manual non-StratOS PR body)", file=sys.stderr)
         return 2
     prior_features, prior, prior_lists, prior_notes = parse_prior(prior_text)
 

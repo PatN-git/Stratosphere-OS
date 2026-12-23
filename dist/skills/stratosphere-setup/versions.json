@@ -376,9 +376,9 @@
       "version": "1.0.2"
     },
     "skills/4a-verify-and-ship/SKILL.md": {
-      "sha256": "2f22da331c40607231427bbe70188177bb0dfb0b9113189805024aacca538afb",
-      "timestamp": "2026-12-21",
-      "version": "1.16.0"
+      "sha256": "41b79d49750ae923be6559bc507f288b60a27e566f473a7075acb12d05fa25bc",
+      "timestamp": "2026-12-23",
+      "version": "1.16.1"
     },
     "skills/4a-verify-and-ship/references/audit-inputs.md": {
       "sha256": "ec9a81ac2c70437945e78d3bef4b9c183e2d03e723c9d962a610e8fadec8f66b",
