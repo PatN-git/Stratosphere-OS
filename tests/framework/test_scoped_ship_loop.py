@@ -256,8 +256,8 @@ def test_0d_commit_rule_empty_findings_and_cross_file_promotion():
         "0d commits locally on default branch with chore(nightly) message"
     assert re.search(r"accepted · applied <sha>", text), \
         "0d appends <sha> on default branch commit"
-    assert re.search(r"feature branch[^\n]*uncommitted[^\n]*accepted · applied", text), \
-        "0d leaves changes uncommitted on feature branch without <sha>"
+    assert re.search(r"feature branch[^\n]*tracked files untouched[^\n]*\.tmp/nightly-<YYYY-MM-DD>\.md[^\n]*without `<sha>`", text), \
+        "0d leaves tracked files untouched on feature branch and records decisions in .tmp without <sha>"
     # (b) Empty-findings path
     assert re.search(r"(?:0 `R-n`|empty findings)[^\n]*(?:omit|No recommendations)[^\n]*skip[^\n]*halt", text, re.I), \
         "0d skips Phase 4 decision halt when 0 findings"
