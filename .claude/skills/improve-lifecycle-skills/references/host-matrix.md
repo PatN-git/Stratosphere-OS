@@ -2,10 +2,10 @@
 type: reference
 title: Host Matrix
 description: Per-host facts StratOS depends on (AGENTS.md loading, skill directories, plugin bundle paths, manual-only fields, trust, version floors) and why the pointer files stay. Dev-only; never shipped; kept out of the always-loaded constitution.
-version: "1.1.0"
+version: "1.1.1"
 generated:
   by: Claude
-  at: "2026-11-17"
+  at: "2026-12-23"
 ---
 
 # Host Matrix
@@ -34,10 +34,11 @@ As of 2026-10-06 (plugin bundle directories and delivery modes updated 2026-11-1
 | Copilot (VS Code) | `.agents/skills/`, `.github/skills/`, `.claude/skills/` | — (use `in-repo` delivery) | `disable-model-invocation` |
 | Devin | `.agents/skills/` | — (use `in-repo` delivery) | `triggers: ["user"]` |
 | Codex | `.agents/skills/` | — (use `in-repo` delivery) | `agents/openai.yaml` sidecar |
-| Antigravity | `.agents/skills/`; app global `~/.gemini/config/skills/` | `~/.gemini/config/plugins/stratosphere-os/skills/` (`agy plugin install dist`), `~/.gemini/config/plugins/*/skills/` (marketplace) | none: `description` only |
+| Antigravity | `.agents/skills/`; app global `~/.gemini/config/skills/`, `~/.agents/skills/` (`agy >= 1.5.16`; `~/.gemini/config/skills/` wins) | `~/.gemini/config/plugins/stratosphere-os/skills/` (`agy plugin install dist`), `~/.gemini/config/plugins/*/skills/` (marketplace) | none: `description` only |
 | Gemini CLI | `.agents/skills/` (reported) | — | none: `description` only |
 
 - **Observed (`agy` 1.3.0, one run each):** the Antigravity CLI read a skill in `~/.gemini/config/skills/` and not one in `~/.gemini/antigravity-cli/skills/`, whatever its docs say.
+- **Reported (`agy >= 1.5.16`, docs; runtime probe unverified on local `agy 1.3.0`):** user-global discovery checks `~/.gemini/config/skills/` before `~/.agents/skills/` (which overrides legacy `~/.gemini/skills/`). `sync_skills.py --global` keeps targeting `~/.gemini/config/skills/`.
 - **Copilot** reads `.agents/skills/` natively, so StratOS writes no second copy (`SKILL_TARGETS` is `[".agents/skills"]`); `.github/skills/` would double-list.
 - **Claude Code** skills arrive by marketplace cache (`~/.claude/plugins/cache/*/stratosphere-os/*/dist/skills/`), `npx skills add -a claude-code`, or a plain copy; the marketplace plugin registers the bundled suite host-wide.
 - **Antigravity** honours none of the manual-only fields, so every lifecycle `description` restates its user-only status (a prompt-level signal, not enforcement).

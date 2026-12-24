@@ -147,9 +147,8 @@ def test_agy_counts_calls_and_failing_steps(env):
     assert "agy: 1 sessions · 6 tool calls · 4 errors" in out  # a failing step counts once, however many calls it has
     assert "  brain-1 2026-10-13T13:00:00Z calls=6 errors=4" in out
     assert "    ! run_command  git cmmit" in out and "    ! view_file  " + here + os.sep + "a.md" in out
-    assert "    ! write_to_file  " + here + os.sep + "b.py" in out and "    ! run_command  ok" in out
+    assert "    ! write_to_file  " + here + os.sep + "b.py" in out and "    ! run_command  ok  [SENTINEL_ERR]" in out
     assert "    ! CHECKPOINT" in out and "npm test" not in out and "fine" not in out
-    assert "SENTINEL" not in out
 
 
 def test_agy_session_outside_the_project_is_ignored_and_a_prefix_sibling_does_not_match(env):
@@ -190,7 +189,7 @@ def test_agy_file_tools_Path_key_scopes_the_session_and_is_the_target(env):
 
 
 def test_agy_call_less_generic_error_step_is_attributed_to_the_planner_step_calls_once(env):
-    """BT-219: a tool's error arrives in the next GENERIC/ERROR step, which has no tool_calls and no call id."""
+    """BT-219 / BT-315: call-less GENERIC results correlate in FIFO order with prior PLANNER_RESPONSE calls."""
     here = str(env["project"])
     edit = str(env["project"] / "a.py")
     agy_session(env, "g", [
@@ -198,12 +197,13 @@ def test_agy_call_less_generic_error_step_is_attributed_to_the_planner_step_call
         step(iso(13, 1), [], status="ERROR", kind="GENERIC", error="SENTINEL_ERR"),
         step(iso(13, 2), [("run_command", {"CommandLine": "a", "Cwd": here}), ("view_file", {"AbsolutePath": edit})]),
         step(iso(13, 3), [], status="ERROR", kind="GENERIC"),
-        step(iso(13, 4), [], status="ERROR", kind="GENERIC")])  # nothing left to attribute it to
+        step(iso(13, 4), [], status="ERROR", kind="GENERIC"),
+        step(iso(13, 5), [], status="ERROR", kind="GENERIC")])  # queue drained: falls back to GENERIC
     s = as_json(env)["hosts"]["agy"]["sessions"][0]
-    assert s["tool_calls"] == 3 and s["errors"] == 3
-    assert s["failing"] == [{"tool": "edit_file", "target": cut(edit)}, {"tool": "run_command", "target": "a"},
+    assert s["tool_calls"] == 3 and s["errors"] == 4
+    assert s["failing"] == [{"tool": "edit_file", "target": cut(edit), "error": "SENTINEL_ERR"},
+                            {"tool": "run_command", "target": "a"},
                             {"tool": "view_file", "target": cut(edit)}, {"tool": "GENERIC", "target": ""}]
-    assert "SENTINEL" not in run(env)
 
 
 def test_agy_scope_is_judged_over_the_whole_session_but_counts_only_since_the_watermark(env):
@@ -288,7 +288,9 @@ def test_only_allowed_fields_reach_the_output_in_both_modes(env):
     agy_session(env, "g", [dict(step(iso(13), [("run_command", {"CommandLine": "boom2", "Cwd": here, "Blob": "SENTINEL_BLOB"})],
                                      status="ERROR"), content="SENTINEL_CONTENT", error="SENTINEL_ERR")])
     text, js = run(env), run(env, "--json")
-    assert "SENTINEL" not in text and "SENTINEL" not in js
+    for leaked in ("SENTINEL_DESC", "SENTINEL_BLOB", "SENTINEL_CONTENT"):
+        assert leaked not in text and leaked not in js
+    assert "[SENTINEL_ERR]" in text and '"error": "SENTINEL_ERR"' in js
     for line in text.splitlines():  # nothing but the documented line shapes
         assert re.match(r"^(\[NIGHTLY-SCAN since \S+ · project .+\]|(claude|agy): \d+ sessions · \d+ tool calls · \d+ errors( · \d+ subagent transcripts)?"
                         r"|  (sub )?\S+ \S+ calls=\d+ errors=\d+ repeats=\d+|    ! \S+(  .*)?|skipped: \d+ unparsable/unknown records)$", line), line
@@ -412,11 +414,13 @@ def test_agy_call_less_error_message_and_planner_response_excluded_from_errors(e
     assert by_id["real-tool-err"]["errors"] == 4
     assert by_id["real-tool-err"]["failing"] == [
         {"tool": "run_command", "target": "bad-cmd"},
-        {"tool": "view_file", "target": cut(target)},
+        {"tool": "view_file", "target": cut(target), "error": "SENTINEL_GENERIC"},
         {"tool": "CHECKPOINT", "target": ""},
         {"tool": "edit_file", "target": cut(target)},
     ]
-    assert "SENTINEL" not in run(env)
+    out = run(env)
+    assert "SENTINEL_HTTP_503" not in out and "SENTINEL_TIMEOUT" not in out
+    assert "[SENTINEL_GENERIC]" in out
 
 
 def test_repeats_excludes_mutating_tools_differentiates_read_ranges_and_invalidates_on_edit(env):
@@ -499,3 +503,166 @@ def test_stale_watermark_warns_on_stderr_without_breaking_stdout_json(tmp_path, 
         capture_output=True, text=True, encoding="utf-8",
     )
     assert r_main.returncode == 0 and "[STALE-WATERMARK]" not in r_main.stderr
+
+
+def _run_with_env(env, extra_env, *args, since=SINCE):
+    cmd = [sys.executable, str(SCRIPT), "--project", str(env["project"]), "--claude-root", str(env["claude"]),
+           "--agy-root", str(env["agy"]), "--json"]
+    if since:
+        cmd += ["--since", since]
+    merged = os.environ.copy()
+    merged.update(extra_env)
+    out = subprocess.run(cmd + list(args), capture_output=True, text=True, encoding="utf-8", env=merged)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def _isolated_host_env(tmp_path):
+    fake_home = tmp_path / "fake_home"
+    fake_tmp = tmp_path / "empty_tmp"
+    fake_home.mkdir(exist_ok=True)
+    fake_tmp.mkdir(exist_ok=True)
+    return fake_home, {
+        "HOME": str(fake_home),
+        "USERPROFILE": str(fake_home),
+        "TEMP": str(fake_tmp),
+        "TMP": str(fake_tmp),
+        "TMPDIR": str(fake_tmp),
+    }
+
+
+def test_agy_modal_attribution_excludes_foreign_sessions_and_infra_paths(env):
+    """BT-315: modal attribution drops cross-repo sessions and excludes ~/.gemini, ~/.claude, and temp dirs."""
+    fake_home, extra_env = _isolated_host_env(env["tmp"])
+    here = str(env["project"])
+    other = str(env["tmp"] / "foreign-repo")
+    plugin_skill = str(fake_home / ".gemini" / "config" / "plugins" / "stratosphere-os" / "skills" / "3d" / "SKILL.md")
+    claude_file = str(fake_home / ".claude" / "settings.json")
+
+    agy_session(env, "foreign-dominant", [
+        step(iso(13, 0), [("read_file", {"Path": here + os.sep + "one.py"})]),
+        step(iso(13, 1), [("read_file", {"Path": other + os.sep + "a.py"})]),
+        step(iso(13, 2), [("read_file", {"Path": other + os.sep + "b.py"})]),
+        step(iso(13, 3), [("read_file", {"Path": other + os.sep + "c.py"})]),
+    ])
+    agy_session(env, "plugin-heavy-mine", [
+        step(iso(13, 0), [("read_file", {"Path": plugin_skill})] * 4),
+        step(iso(13, 1), [("read_file", {"Path": claude_file})]),
+        step(iso(13, 2), [("read_file", {"Path": here + os.sep + "a.py"})]),
+        step(iso(13, 3), [("read_file", {"Path": here + os.sep + "b.py"})]),
+        step(iso(13, 4), [("read_file", {"Path": here + os.sep + "c.py"})]),
+    ])
+    agy_session(env, "tie-included", [
+        step(iso(13, 0), [("read_file", {"Path": here + os.sep + "a.py"})]),
+        step(iso(13, 1), [("read_file", {"Path": other + os.sep + "b.py"})]),
+    ])
+
+    data = _run_with_env(env, extra_env)
+    ids = {s["id"] for s in data["hosts"]["agy"]["sessions"]}
+    assert ids == {"plugin-heavy-mine", "tie-included"}
+
+
+def test_agy_same_repo_worktree_counts_as_in_project(env):
+    """BT-315: AGY worktrees under ~/.gemini/antigravity/worktrees/<project.name>/ count as in-project."""
+    fake_home, extra_env = _isolated_host_env(env["tmp"])
+    proj_name = env["project"].name
+    mine_wt = str(fake_home / ".gemini" / "antigravity" / "worktrees" / proj_name / "feat-a" / "src" / "x.py")
+    other_wt = str(fake_home / ".gemini" / "antigravity" / "worktrees" / (proj_name + "-other") / "feat-b" / "src" / "x.py")
+
+    agy_session(env, "same-wt", [step(iso(13, 0), [("edit_file", {"Path": mine_wt})])])
+    agy_session(env, "other-wt", [step(iso(13, 0), [("edit_file", {"Path": other_wt})])])
+
+    data = _run_with_env(env, extra_env)
+    ids = [s["id"] for s in data["hosts"]["agy"]["sessions"]]
+    assert ids == ["same-wt"]
+
+
+def test_agy_fifo_generic_parallel_correlation_and_error_snippet(env):
+    """BT-315: 3 parallel calls + intermediate non-tool record + 3rd GENERIC fails -> blames call #3 only."""
+    here = str(env["project"])
+    f1 = str(env["project"] / "one.py")
+    f2 = str(env["project"] / "two.py")
+    f3 = str(env["project"] / "three.py")
+    agy_session(env, "fifo-3", [
+        step(iso(13, 0), [
+            ("read_file", {"Path": f1}),
+            ("read_file", {"Path": f2}),
+            ("edit_file", {"Path": f3}),
+        ]),
+        step(iso(13, 1), [], status="DONE", kind="CHECKPOINT"),
+        step(iso(13, 2), [], status="DONE", kind="GENERIC"),
+        step(iso(13, 3), [], status="DONE", kind="GENERIC"),
+        step(iso(13, 4), [], status="ERROR", kind="GENERIC", error="target text not found"),
+    ])
+    s = as_json(env)["hosts"]["agy"]["sessions"][0]
+    assert s["errors"] == 1
+    assert s["failing"] == [{"tool": "edit_file", "target": cut(f3), "error": "target text not found"}]
+
+
+def test_agy_fifo_generic_drains_on_non_error_and_non_live_steps(env):
+    """BT-315: call_queue pops on every GENERIC step regardless of status or live watermark."""
+    here = str(env["project"])
+    agy_session(env, "drain-pre", [
+        step(iso(9, 0), [("run_command", {"CommandLine": "early", "Cwd": here})]),
+        step(iso(9, 1), [], status="DONE", kind="GENERIC"),
+        step(iso(13, 0), [], status="ERROR", kind="GENERIC", error="orphan late"),
+    ])
+    agy_session(env, "drain-live", [
+        step(iso(13, 0), [("run_command", {"CommandLine": "ok", "Cwd": here})]),
+        step(iso(13, 1), [], status="DONE", kind="GENERIC"),
+        step(iso(13, 2), [], status="ERROR", kind="GENERIC"),
+    ])
+    by_id = {s["id"]: s for s in as_json(env)["hosts"]["agy"]["sessions"]}
+    assert by_id["drain-pre"]["failing"] == [{"tool": "GENERIC", "target": "", "error": "orphan late"}]
+    assert by_id["drain-live"]["failing"] == [{"tool": "GENERIC", "target": ""}]
+
+
+def test_agy_error_snippet_masked_single_line_and_capped_at_100(env):
+    """BT-315: error snippets are whitespace-collapsed, secret-masked, and capped at 100 chars."""
+    here = str(env["project"])
+    raw_err = "auth failed\nBearer superSECRET123\tGITHUB_TOKEN=ghp_abcdefghijkl98 " + "x" * 160
+    agy_session(env, "err-mask", [
+        step(iso(13, 0), [("run_command", {"CommandLine": "gh api", "Cwd": here})], status="ERROR", error=raw_err),
+    ])
+    err = as_json(env)["hosts"]["agy"]["sessions"][0]["failing"][0]["error"]
+    assert len(err) == 100 and err.endswith("…")
+    assert "\n" not in err and "\t" not in err
+    assert "superSECRET123" not in err and "ghp_abcdefghijkl98" not in err and "***" in err
+
+
+def test_agy_sibling_worktree_counts_as_foreign_in_modal_attribution(env):
+    """BT-315: sibling AGY worktrees count toward other_paths instead of being ignored under ~/.gemini."""
+    fake_home, extra_env = _isolated_host_env(env["tmp"])
+    here = str(env["project"] / "one.py")
+    other_wt_dir = fake_home / ".gemini" / "antigravity" / "worktrees" / (env["project"].name + "-other") / "feat-b"
+
+    agy_session(env, "foreign-wt-dominant", [
+        step(iso(13, 0), [("read_file", {"Path": here})]),
+        step(iso(13, 1), [("read_file", {"Path": str(other_wt_dir / "a.py")})]),
+        step(iso(13, 2), [("read_file", {"Path": str(other_wt_dir / "b.py")})]),
+        step(iso(13, 3), [("read_file", {"Path": str(other_wt_dir / "c.py")})]),
+    ])
+
+    data = _run_with_env(env, extra_env)
+    assert data["hosts"]["agy"]["sessions"] == []
+
+
+def test_agy_non_planner_fallback_rearms_after_drained_queue_and_drains_once(env):
+    """BT-315: non-PLANNER_RESPONSE tool steps clear drained state and blame at most one GENERIC error."""
+    here = str(env["project"])
+    f1 = str(env["project"] / "a.py")
+    f2 = str(env["project"] / "b.py")
+    agy_session(env, "non-planner-fallback", [
+        step(iso(13, 0), [("read_file", {"Path": f1})]),
+        step(iso(13, 1), [], status="DONE", kind="GENERIC"),
+        step(iso(13, 2), [("edit_file", {"Path": f2})], kind="TOOL_CALL"),
+        step(iso(13, 3), [], status="ERROR", kind="GENERIC", error="first err"),
+        step(iso(13, 4), [], status="ERROR", kind="GENERIC", error="second err"),
+    ])
+
+    s = as_json(env)["hosts"]["agy"]["sessions"][0]
+    assert s["errors"] == 2
+    assert s["failing"] == [
+        {"tool": "edit_file", "target": cut(f2), "error": "first err"},
+        {"tool": "GENERIC", "target": "", "error": "second err"},
+    ]

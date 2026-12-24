@@ -6,8 +6,8 @@ triggers: ["user"]
 metadata:
   stratos.layer: lifecycle
   stratos.mode: HITL
-version: "1.9.0"
-timestamp: 2026-11-18
+version: "1.9.1"
+timestamp: 2026-12-23
 ---
 
 # Instantiate StratosphereOS
@@ -193,7 +193,7 @@ This step has TWO outputs: brand tokens go to `DESIGN.md` (spec format); structu
   3. Flag any drift candidates the agent notices (e.g., two Navbar variants in the codebase).
   4. **Preserve governance laws and sections:** The §1 Principles (DR-001 to DR-006) and §2 Design Reference Rules (DR-007 to DR-016) come pre-populated from the template. Do NOT silently rewrite, ignore, or overwrite them.
      - If the existing codebase conflicts with DR-001 through DR-006 (e.g., uses hex colors instead of OKLCH, fixed px instead of fluid typography, or non-shadcn stack), explicitly flag these conflicts to the user and ask for instructions before modifying any laws.
-     - Ask the user explicitly about their Design Source (`stitch`, `claude-design`, or `native`) to populate `**Design Source:**`. Do NOT overwrite or delete `## 2. Design Reference Rules`.
+     - Ask user for Design Source (`stitch` or `native`) to populate `**Design Source:**`. Do NOT overwrite or delete `## 2. Design Reference Rules`.
      - Preserve the **Applicability:** and **DESIGN.md round-trip:** paragraphs.
      - Do NOT rewrite rules DR-007 through DR-016 without flagging proposed modifications to the user for confirmation.
      - Do NOT delete the format example line under `## Superseded`.
@@ -300,7 +300,7 @@ GitHub labels already exist and may differ from the registry.
 ## Checkpoint 8: Design Context (interactive)
 
 1. **Set Design Context:**
-   Use the native `AskUserQuestion` tool (on Claude Code) or `ask_question` tool (on Google Antigravity) to ask: `What is the design source for this project? [stitch / claude-design / native]`. 
+   Ask user via host question tool: `What is the design source for this project? [stitch / native]`.
    Write the answer into `.memory/DESIGN_RULES.md` §2 `Design Source`. 
    If `native`, optionally ask: `Provide any design reference URLs/templates (optional):` and record them in §2 `Design References (native projects)`.
 
@@ -314,7 +314,7 @@ GitHub labels already exist and may differ from the registry.
    npm install --prefix .agents/scripts/design
    ```
    *(Note: If the install fails due to network constraints or offline environment, print a warning, record in STATUS.md `Repo notes` that the Google lint seam is not provisioned, and proceed with setup rather than halting).*
-   For `claude-design`, `native`, or non-Node/offline projects: skip the npm install and record in `.memory/STATUS.md` `Repo notes` that the lint toolchain is not provisioned.
+   For `native` or non-Node/offline projects: skip npm install and record in `.memory/STATUS.md` `Repo notes` that lint toolchain is not provisioned.
 
 ## Checkpoint 9: Skill setup (interactive)
 

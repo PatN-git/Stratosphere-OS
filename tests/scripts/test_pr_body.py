@@ -1382,3 +1382,121 @@ def test_local_ship_persists_through_issues_and_reconcile_without_github(repo, t
     assert reconcile.main(["--ids", s1, "--pr-id", s1, "--expect", f"{s1}:status=done", "--arch", str(arch)]) == 0
     assert f"[MIRROR-OK {s1}]" in capsys.readouterr().out
 
+
+# --- BT-314: Vitest/Jest worker & runtime flags + BOM-safe/fail-closed --prior-body-file -----------------------
+
+@pytest.mark.parametrize("cmd", [
+    "npx vitest run --maxWorkers=2",
+    "npx vitest run --maxWorkers 2",
+    "npx vitest run --max-workers=2 --pool=forks --bail --silent --no-color --no-file-parallelism",
+    "npx vitest run --minWorkers=1 --min-workers 2 --pool threads --reporter dot --bail=1",
+    "npx jest --maxWorkers=50% --max-workers 2 --reporter=default --silent --no-color",
+    "npx vitest run --maxWorkers=2 --reporter verbose",
+])
+def test_worker_and_runtime_flags_accepted_as_full_suite(repo, cmd):
+    pb = load_pr_body()
+    assert pb.is_scoped(cmd) is False
+    c = commit(repo, "feat(BT-314): worker flags")
+    write_suite(repo, sha=c, cmd=cmd)
+    r = suite_run(repo)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout)["cmd"] == cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    "npx vitest run --maxWorkers 2 tests/foo.test.js",
+    "npx vitest run --maxWorkers",
+    "npx vitest run --max-workers",
+    "npx vitest run --minWorkers",
+    "npx vitest run --min-workers",
+    "npx vitest run --pool",
+    "npx vitest run --reporter",
+    "pytest -n",
+])
+def test_worker_flag_with_scoped_arg_or_trailing_bare_flag_is_scoped(cmd):
+    pb = load_pr_body()
+    assert pb.is_scoped(cmd) is True
+
+
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be", "utf-8-sig"])
+def test_read_text_auto_decodes_boms_and_normalizes_newlines(tmp_path, encoding):
+    pb = load_pr_body()
+    bom = {"utf-16-le": b"\xff\xfe", "utf-16-be": b"\xfe\xff", "utf-8-sig": b""}[encoding]
+    sample = "line1\r\nline2\rline3\n"
+    p = tmp_path / f"prior-{encoding}.md"
+    p.write_bytes(bom + sample.encode(encoding))
+    assert pb._read_text_auto(p) == "line1\nline2\nline3\n"
+
+
+def test_parse_prior_handles_crlf_and_trailing_fence_spaces():
+    pb = load_pr_body()
+    crlf_body = (
+        "Closes #11.\r\n\r\n"
+        "```stratos-pr   \t\r\n"
+        "features: [BT-010]\r\n"
+        "head: abc1234\r\n"
+        "slices:\r\n"
+        '  - {id: BT-11, parent: BT-010, summary: "one", verdict: WAIVED, audit_rounds: 2}\r\n'
+        'post_merge: ["step 1"]\r\n'
+        'deviations: ["dev 1"]\r\n'
+        "refs: [L-025]\r\n"
+        "```\r\n"
+        "## Notes\r\n"
+        "CRLF note.\r\n"
+    )
+    features, prior, lists, notes = pb.parse_prior(crlf_body)
+    assert features == ["BT-010"]
+    assert prior[11] == ("BT-11", "BT-010", '"one"', "WAIVED", "2")
+    assert lists == {"post_merge": ["step 1"], "deviations": ["dev 1"], "refs": ["L-025"]}
+    assert notes == "CRLF note."
+
+
+@pytest.mark.parametrize("encoding,bom,eol", [
+    ("utf-16-le", b"\xff\xfe", "\r\n"),
+    ("utf-16-be", b"\xfe\xff", "\r\n"),
+    ("utf-8-sig", b"", "\r\n"),
+])
+def test_build_preserves_prior_fields_from_utf16_and_crlf_files(repo, encoding, bom, eol):
+    commit(repo, "feat(BT-11): first")
+    base_body = build(
+        repo, "BT-11", "--post-merge", "run check", "--deviation", "dev a", "--ref", "L-025",
+        "--notes", "kept note", summary="first slice", verdict="WAIVED", rounds=3,
+    )
+    encoded_body = base_body.replace("```stratos-pr\n", "```stratos-pr  \n").replace("\n", eol)
+    prior = repo / ".tmp" / f"prior-{encoding}.md"
+    prior.write_bytes(bom + encoded_body.encode(encoding))
+    commit(repo, "feat(BT-12): second")
+    body = build(repo, "BT-12", prior=prior, summary="second slice", verdict="PASS", rounds=1)
+    by_id = {s[0]: s for s in slices(body)}
+    assert by_id["BT-11"][1:] == ('"first slice"', "WAIVED", "3")
+    assert by_id["BT-12"][1:] == ('"second slice"', "PASS", "1")
+    assert field(body, "features") == "[BT-010]"
+    assert json.loads(field(body, "post_merge")) == ["run check"]
+    assert json.loads(field(body, "deviations")) == ["dev a"]
+    assert field(body, "refs") == "[L-025]"
+    assert "## Notes\nkept note" in body
+
+
+@pytest.mark.parametrize("raw", [b"", b"   \r\n\t", b"\xff\xfe" + "  \r\n".encode("utf-16-le")])
+def test_build_allows_empty_or_whitespace_prior_file(repo, raw):
+    commit(repo, "feat(BT-11): first")
+    prior = repo / ".tmp" / "empty-prior.md"
+    prior.write_bytes(raw)
+    r = build_raw(repo, "--prior-body-file", prior, "--parent", "BT-10", suite=write_suite(repo))
+    assert r.returncode == 0, r.stderr
+    assert slices(r.stdout) == [("BT-11", '"s"', "PASS", "1")]
+
+
+@pytest.mark.parametrize("raw", [
+    b"# Manual PR description\nNo stratos-pr block here.\n",
+    b"\xff\xfe" + "# PowerShell UTF-16 manual PR\r\n".encode("utf-16-le"),
+    b"```stratos-pr\nfeatures: [BT-010]\ntruncated",
+])
+def test_build_fails_closed_on_non_empty_prior_file_missing_stratos_pr(repo, raw):
+    commit(repo, "feat(BT-11): first")
+    prior = repo / ".tmp" / "corrupt-prior.md"
+    prior.write_bytes(raw)
+    r = build_raw(repo, "--prior-body-file", prior, "--parent", "BT-10", suite=write_suite(repo))
+    assert_clean_error(r)
+    assert "stratos-pr" in r.stderr and "--prior-body-file" in r.stderr
+

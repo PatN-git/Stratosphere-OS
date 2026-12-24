@@ -146,5 +146,113 @@ colorsDark:
         # Should generate a dark contrast warning for foreground because surface and on-surface in dark mode will be too close
         self.assertIn("/* design-theme: dark contrast foreground", css_out)
 
+    def test_grouped_color_token_fallback(self):
+        yaml_content = """---
+type: design
+colors:
+  primary:
+    default: "oklch(0.35 0.1 240)"
+    hover: "oklch(0.45 0.1 240)"
+  surface: "oklch(0.985 0 0)"
+  on-surface: "oklch(0.205 0 0)"
+---
+"""
+        data = design_theme.parse_yaml(design_theme.extract_frontmatter(yaml_content))
+        css_out, _ = design_theme.generate_css(data)
+        self.assertIn("/* design-theme: primary is a grouped/non-string token, fell back to oklch(0.205 0 0) */", css_out)
+        self.assertIn("--primary: oklch(0.205 0 0);", css_out.split(".dark {")[0])
+
+    def test_grouped_dark_color_token_fallback(self):
+        yaml_content = """---
+type: design
+colors:
+  primary: "oklch(0.205 0 0)"
+  surface: "oklch(0.985 0 0)"
+  on-surface: "oklch(0.205 0 0)"
+colorsDark:
+  primary:
+    default: "oklch(0.4 0.1 120)"
+---
+"""
+        data = design_theme.parse_yaml(design_theme.extract_frontmatter(yaml_content))
+        css_out, _ = design_theme.generate_css(data)
+        self.assertIn("/* design-theme: dark primary is a grouped/non-string token, fell back to derived value */", css_out)
+        self.assertIn("--primary: oklch(0.285 0.0000 0);", css_out.split(".dark {")[1])
+
+    def test_grouped_dark_neutral_warning_deduped_without_overrides(self):
+        yaml_content = """---
+type: design
+colors:
+  surface: "oklch(0.985 0 0)"
+  on-surface: "oklch(0.205 0 0)"
+colorsDark:
+  neutral:
+    default: "oklch(0.25 0 0)"
+---
+"""
+        data = design_theme.parse_yaml(design_theme.extract_frontmatter(yaml_content))
+        css_out, warnings = design_theme.generate_css(data)
+        msg = "/* design-theme: dark neutral is a grouped/non-string token, fell back to derived value */"
+        self.assertEqual(warnings.count(msg), 1)
+        self.assertEqual(css_out.count(msg), 1)
+
+    def test_grouped_dark_neutral_skipped_when_specific_overrides_are_strings(self):
+        yaml_content = """---
+type: design
+colors:
+  surface: "oklch(0.985 0 0)"
+  on-surface: "oklch(0.205 0 0)"
+colorsDark:
+  neutral:
+    default: "oklch(0.25 0 0)"
+  muted: "oklch(0.22 0 0)"
+  border: "oklch(0.30 0 0)"
+  input: "oklch(0.31 0 0)"
+---
+"""
+        data = design_theme.parse_yaml(design_theme.extract_frontmatter(yaml_content))
+        css_out, warnings = design_theme.generate_css(data)
+        msg = "/* design-theme: dark neutral is a grouped/non-string token, fell back to derived value */"
+        self.assertNotIn(msg, warnings)
+        self.assertNotIn(msg, css_out)
+        dark_block = css_out.split(".dark {")[1]
+        self.assertIn("--muted: oklch(0.22 0 0);", dark_block)
+        self.assertIn("--border: oklch(0.30 0 0);", dark_block)
+        self.assertIn("--input: oklch(0.31 0 0);", dark_block)
+
+    def test_grouped_dark_on_surface_deduped_and_specific_override_used(self):
+        yaml_without = """---
+type: design
+colors:
+  surface: "oklch(0.985 0 0)"
+  on-surface: "oklch(0.205 0 0)"
+colorsDark:
+  on-surface:
+    default: "oklch(0.90 0 0)"
+---
+"""
+        data_without = design_theme.parse_yaml(design_theme.extract_frontmatter(yaml_without))
+        css_without, warnings_without = design_theme.generate_css(data_without)
+        msg = "/* design-theme: dark on-surface is a grouped/non-string token, fell back to derived value */"
+        self.assertEqual(warnings_without.count(msg), 1)
+        self.assertEqual(css_without.count(msg), 1)
+
+        yaml_with = """---
+type: design
+colors:
+  surface: "oklch(0.985 0 0)"
+  on-surface: "oklch(0.205 0 0)"
+colorsDark:
+  on-surface:
+    default: "oklch(0.90 0 0)"
+  muted-foreground: "oklch(0.75 0 0)"
+---
+"""
+        data_with = design_theme.parse_yaml(design_theme.extract_frontmatter(yaml_with))
+        css_with, warnings_with = design_theme.generate_css(data_with)
+        self.assertEqual(warnings_with.count(msg), 1)
+        self.assertEqual(css_with.count(msg), 1)
+        self.assertIn("--muted-foreground: oklch(0.75 0 0);", css_with.split(".dark {")[1])
+
 if __name__ == '__main__':
     unittest.main()
